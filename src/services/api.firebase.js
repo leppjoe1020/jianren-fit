@@ -117,6 +117,19 @@ export const api = {
   },
   saveFoodPrefs: (uid, prefs) => isLocal(uid) ? localApi.saveFoodPrefs('local', prefs) : setDoc(doc(db, 'users', uid, 'prefs', 'food'), prefs),
 
+  // 團課紀錄：users/{uid}/classlog/{YYYY-MM-DD}
+  async listClassLog(uid) {
+    if (isLocal(uid)) return localApi.listClassLog('local');
+    const snap = await getDocs(collection(db, 'users', uid, 'classlog'));
+    return Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+  },
+  async saveClassDay(uid, date, data) {
+    if (isLocal(uid)) return localApi.saveClassDay('local', date, data);
+    const ref = doc(db, 'users', uid, 'classlog', date);
+    if (data && data.items && data.items.length) await setDoc(ref, { ...data, date, updatedAt: Date.now() }); else await deleteDoc(ref);
+    return this.listClassLog(uid);
+  },
+
   async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },
   saveSchedule: (uid, s) => isLocal(uid) ? localApi.saveSchedule('local', s) : setDoc(doc(db, 'users', uid, 'schedule', 'current'), { ...s, updatedAt: Date.now() }),
 };

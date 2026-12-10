@@ -69,6 +69,14 @@ export const api = {
   async getFoodPrefs(uid) { return LS.get(`fit.${uid}.foodprefs`, null); },
   async saveFoodPrefs(uid, prefs) { LS.set(`fit.${uid}.foodprefs`, prefs); },
 
+  // 團課紀錄：每天一筆 { items: [{ id, classId, name, cat, studio, intensity, minutes, kcal, coach, time, note, ts }] }
+  async listClassLog(uid) { return LS.get(`fit.${uid}.classlog`, {}); },
+  async saveClassDay(uid, date, data) {
+    const all = LS.get(`fit.${uid}.classlog`, {});
+    if (data && data.items && data.items.length) all[date] = { ...data, date, updatedAt: Date.now() }; else delete all[date];
+    LS.set(`fit.${uid}.classlog`, all); return { ...all };
+  },
+
   async getSchedule(uid) { return LS.get(`fit.${uid}.schedule`, null); },
   async saveSchedule(uid, s) { LS.set(`fit.${uid}.schedule`, { ...s, updatedAt: Date.now() }); },
 };
