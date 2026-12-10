@@ -5,7 +5,7 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
-    // 英雄榜：只有暱稱與打卡天數；登入者都能讀，每人只能寫自己那一筆
+    // 健人榜：只有暱稱與打卡天數；登入者都能讀，每人只能寫自己那一筆
     match /leaderboard/{uid} {
       allow read: if request.auth != null;
       allow create, update: if request.auth != null && request.auth.uid == uid

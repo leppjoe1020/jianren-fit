@@ -55,7 +55,7 @@ export const api = {
   },
   async deleteLog(uid, exId, date) { const all = LS.get(`fit.${uid}.lifts`, {}); all[exId] = (all[exId] || []).filter(e => e.date !== date); LS.set(`fit.${uid}.lifts`, all); return { ...all }; },
 
-  // 英雄榜：每位使用者一筆 { displayName, days, weekDays, weekKey, lastDate }（本機模式＝這台瀏覽器上的帳號）
+  // 健人榜：每位使用者一筆 { displayName, days, weekDays, weekKey, lastDate }（本機模式＝這台瀏覽器上的帳號）
   async listBoard() { return Object.entries(LS.get('fit.board', {})).map(([uid, e]) => ({ uid, ...e })); },
   async syncBoard(uid, entry) {
     const all = LS.get('fit.board', {});

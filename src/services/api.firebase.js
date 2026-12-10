@@ -89,7 +89,7 @@ export const api = {
     return listLogs(uid);
   },
 
-  // 英雄榜：leaderboard/{uid} 只放暱稱與打卡天數，登入的使用者都能讀，只能寫自己那筆
+  // 健人榜：leaderboard/{uid} 只放暱稱與打卡天數，登入的使用者都能讀，只能寫自己那筆
   async listBoard() {
     if (!auth.currentUser) return [];
     const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy('days', 'desc'), limit(50)));

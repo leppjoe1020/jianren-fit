@@ -251,7 +251,7 @@ function NutritionMini({ user, day, onSettings, onNeedLogin, onFood }) {
   );
 }
 
-/* ---------------- 英雄榜 ---------------- */
+/* ---------------- 健人榜 ---------------- */
 const rankBoard = (list, wk) => [...list]
   .map(e => ({ ...e, week: e.weekKey === wk ? (e.weekDays || 0) : 0 }))
   .sort((a, b) => (b.days || 0) - (a.days || 0) || b.week - a.week || String(b.lastDate || '').localeCompare(String(a.lastDate || '')));
@@ -275,9 +275,9 @@ function HeroBoard({ user, board, state, onOpenAll, onNeedLogin, className = '' 
   const narrow = typeof window !== 'undefined' && window.innerWidth < 768;
   const max = narrow ? 3 : 5;
   return (
-    <aside className={`rounded-2xl border border-line bg-panel p-4 flex flex-col ${className}`} aria-label="英雄榜">
+    <aside className={`rounded-2xl border border-line bg-panel p-4 flex flex-col ${className}`} aria-label="健人榜">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="font-bold flex items-center gap-2"><Icon n="trophy" className="text-acct" />英雄榜</h2>
+        <h2 className="font-bold flex items-center gap-2"><Icon n="trophy" className="text-acct" />健人榜</h2>
         <span className="text-[11px] text-mute">累計打卡天數</span>
       </div>
       {!user ? (
@@ -285,13 +285,13 @@ function HeroBoard({ user, board, state, onOpenAll, onNeedLogin, className = '' 
       ) : state === 'loading' && !rows.length ? (
         <p className="py-6 text-center text-sm text-mute">載入中…</p>
       ) : state === 'error' ? (
-        <p className="py-6 text-center text-sm text-mute">英雄榜暫時無法載入</p>
+        <p className="py-6 text-center text-sm text-mute">健人榜暫時無法載入</p>
       ) : !rows.length ? (
-        <p className="py-6 text-center text-sm text-mute">還沒有人上榜，打卡成為第一位英雄！</p>
+        <p className="py-6 text-center text-sm text-mute">還沒有人上榜，打卡成為第一位上榜的健人！</p>
       ) : (<>
         <BoardRows rows={rows} me={me} max={max} />
         <div className="mt-auto pt-2 flex items-center justify-between text-xs text-mute">
-          <span>{myRank >= 0 ? `我的名次：第 ${myRank + 1} 名` : user.showOnBoard === false ? '你已設定不顯示在英雄榜' : '打卡後就會上榜'}</span>
+          <span>{myRank >= 0 ? `我的名次：第 ${myRank + 1} 名` : user.showOnBoard === false ? '你已設定不顯示在健人榜' : '打卡後就會上榜'}</span>
           {rows.length > max && <button onClick={onOpenAll} className="text-acct font-semibold hover:underline">查看全部 {rows.length} 人</button>}
         </div>
       </>)}
@@ -301,7 +301,7 @@ function HeroBoard({ user, board, state, onOpenAll, onNeedLogin, className = '' 
 function BoardModal({ open, onClose, user, board }) {
   const rows = rankBoard(board, dkey(weekStart(new Date())));
   return (
-    <Modal open={open} onClose={onClose} title="英雄榜">
+    <Modal open={open} onClose={onClose} title="健人榜">
       <p className="text-sm text-mute mb-3">依累計打卡天數排名，同天數時比本週天數。只會顯示暱稱與天數。</p>
       <BoardRows rows={rows} me={user && user.uid} max={50} />
     </Modal>
@@ -345,9 +345,9 @@ function SettingsModal({ open, onClose, user, gender, onSave }) {
     <Modal open={open} onClose={onClose} title="設定" wide>
       <section className="grid gap-3">
         <h3 className="font-bold">個人資料</h3>
-        <label className={lbl}>暱稱（英雄榜上顯示的名字）<input className={inp} value={name} maxLength={30} onChange={e => setName(e.target.value)} /></label>
+        <label className={lbl}>暱稱（健人榜上顯示的名字）<input className={inp} value={name} maxLength={30} onChange={e => setName(e.target.value)} /></label>
         <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-line bg-bg cursor-pointer">
-          <span className="text-sm"><b className="block">在英雄榜顯示我</b><span className="text-xs text-mute">只公開暱稱與打卡天數，不會顯示 Email 或身體數據</span></span>
+          <span className="text-sm"><b className="block">在健人榜顯示我</b><span className="text-xs text-mute">只公開暱稱與打卡天數，不會顯示 Email 或身體數據</span></span>
           <input type="checkbox" className="w-5 h-5 accent-[rgb(var(--acc))]" checked={show} onChange={e => setShow(e.target.checked)} />
         </label>
       </section>
@@ -1158,7 +1158,7 @@ function Overview({ gender, schedule, setSchedule, isTemplate, go }) {
 const DOCS = [
   ['網站架構', `/ (SPA，hash 路由)
 ├─ Navbar：Logo｜男生版/女生版切換｜登入/頭像選單
-├─ CheckinBar：今日日期、本週進度（/7 天）、今日營養目標｜肌群多選、備註、完成打卡、歷史痕跡｜英雄榜
+├─ CheckinBar：今日日期、本週進度（/7 天）、今日營養目標｜肌群多選、備註、完成打卡、歷史痕跡｜健人榜
 ├─ Tabs（手機版橫向滑動）
 │  ├─ #overview   總覽與週課表（建議分化、排程器、訓練量）
 │  ├─ #food       食物分析（攝取／目標、三大營養素、飲水、運動消耗、記錄飲食）
@@ -1173,7 +1173,7 @@ const DOCS = [
 │  └─ #docs       開發文件（僅開發者模式可見）
 ├─ ExerciseCard：動畫｜處方（休息時間＝倒數計時器）｜要領｜教練提醒｜負重紀錄
 └─ Modals：AuthModal（Email／密碼登入與註冊、訪客試用）、CalendarModal（歷史痕跡）、
-           SettingsModal（個人資料、TDEE 問卷、每日營養目標）、BoardModal（英雄榜全部名次）
+           SettingsModal（個人資料、TDEE 問卷、每日營養目標）、BoardModal（健人榜全部名次）
 
 開發者模式（顯示 DEV 標籤與開發文件）：
   1. 網址加上 ?dev=1 或 #dev
@@ -1196,7 +1196,7 @@ const DOCS = [
   provider: "password" | "anonymous"
   gender: "male" | "female"        // 男生版/女生版偏好
   weeklyGoal: number               // 每週目標天數
-  showOnBoard: boolean             // 是否顯示在英雄榜
+  showOnBoard: boolean             // 是否顯示在健人榜
   countExercise: boolean           // 運動消耗是否計入每日可用熱量
   body: { sex, age, height, weight, activity, goal }      // TDEE 問卷（只有本人可讀）
   nutrition: { kcal, protein, carbs, fat }                // 每日營養目標
@@ -1227,7 +1227,7 @@ users/{uid}/schedule/current       // Firestore 不支援巢狀陣列，所以�
   notes: { mon: "胸＋三頭", ... }
   updatedAt: Timestamp
 
-leaderboard/{uid}                  // 英雄榜：登入者可讀、每人只能寫自己那筆
+leaderboard/{uid}                  // 健人榜：登入者可讀、每人只能寫自己那筆
   displayName, days（累計打卡天數）, weekDays, weekKey（本週一日期）, lastDate, updatedAt
 
 exercises/{exerciseId}             // 靜態內容；也可直接打包成 JSON
@@ -1283,7 +1283,7 @@ function App() {
   const [authOpen, setAuthOpen] = useState(false), [calOpen, setCalOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false), [boardOpen, setBoardOpen] = useState(false);
   const [board, setBoard] = useState([]), [boardState, setBoardState] = useState('idle');
-  const [ckUid, setCkUid] = useState(null);   // 打卡資料已載入的帳號（避免還沒載入就用 0 天覆蓋英雄榜）
+  const [ckUid, setCkUid] = useState(null);   // 打卡資料已載入的帳號（避免還沒載入就用 0 天覆蓋健人榜）
   const boardSig = useRef('');
   const [days, setDays] = useState({}), [foodPrefs, setFoodPrefs] = useState({ favorites: [], recent: [] });
   const [toast, setToast] = useState('');
@@ -1334,7 +1334,7 @@ function App() {
     api.listBoard().then(b => { setBoard(b); setBoardState('ok'); }).catch(() => setBoardState('error'));
   };
   useEffect(() => { boardSig.current = ''; loadBoard(); }, [user && user.uid]);
-  useEffect(() => {   // 打卡天數有變動就更新自己在英雄榜的那一筆
+  useEffect(() => {   // 打卡天數有變動就更新自己在健人榜的那一筆
     if (!user || user.provider === 'anonymous' || ckUid !== user.uid) return;
     const keys = Object.keys(checkins).sort(), wk = dkey(weekStart(new Date()));
     const entry = user.showOnBoard === false ? null : {
