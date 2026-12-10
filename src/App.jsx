@@ -379,9 +379,18 @@ function LogBox({ ex, rx, entries, onSave, onDelete }) {
   const ref = todayE || last, top = ex.log ? null : topReps(rx.reps || '');
   const ready = ref && top && ref.reps >= top;
   const delta = todayE && last ? Math.round((todayE.kg - last.kg) * 10) / 10 : null;
-  const save = e => { e.preventDefault(); const k = parseFloat(kg), r = parseInt(reps, 10); if (!(k >= 0) || !(r > 0)) return; onSave(ex.id, { date: tk, kg: k, reps: r }); };
+  const [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const save = async e => {
+    e.preventDefault(); setErr('');
+    const k = parseFloat(String(kg).replace(',', '.')), r = parseInt(reps, 10);
+    if (!(k >= 0)) return setErr(`請輸入${L.l1.replace(/（.*）/, '')}`);
+    if (!(r > 0)) return setErr(`請輸入${L.l2.replace(/（.*）/, '')}`);
+    setBusy(true);
+    try { await onSave(ex.id, { date: tk, kg: k, reps: r }); } catch (x) { setErr('儲存失敗：' + (x && x.message ? x.message : '請稍後再試')); }
+    setBusy(false);
+  };
   const fmt = e => ex.log ? `${e.kg} ${L.u1}・${e.reps}${L.u2}` : `${e.kg > 0 ? e.kg + ' kg' : '自體重'} × ${e.reps}`;
-  const inp = 'w-full h-11 rounded-xl bg-bg border border-line px-3 text-base font-d text-lg font-bold tabular-nums focus:outline-none focus:border-acc';
+  const inp = 'w-full h-11 rounded-xl bg-bg border border-line px-3 text-ink placeholder:text-mute/50 font-d text-lg font-bold tabular-nums focus:outline-none focus:border-acc';
   return (
     <section className="rounded-xl border border-line bg-panel2/60 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-3">
@@ -396,8 +405,9 @@ function LogBox({ ex, rx, entries, onSave, onDelete }) {
           <input className={inp + ' mt-1'} type="number" inputMode="decimal" step="0.5" min="0" placeholder="0" value={kg} onChange={e => setKg(e.target.value)} /></label>
         <label className="text-xs text-mute">{L.l2}
           <input className={inp + ' mt-1'} type="number" inputMode="numeric" step="1" min="1" placeholder={top ? String(top) : '10'} value={reps} onChange={e => setReps(e.target.value)} /></label>
-        <button className="h-11 px-4 rounded-xl bg-acc text-onacc font-bold hover:brightness-110 whitespace-nowrap">{todayE ? '更新' : '儲存'}</button>
+        <button disabled={busy} className="h-11 px-4 rounded-xl bg-acc text-onacc font-bold hover:brightness-110 whitespace-nowrap disabled:opacity-60">{busy ? '儲存中…' : todayE ? '更新' : '儲存'}</button>
       </form>
+      {err && <p role="alert" className="mt-2 text-[13px] font-semibold text-[#e5484d] flex items-start gap-1.5"><Icon n="alert" size={14} className="mt-0.5 shrink-0" />{err}</p>}
       {(ready || delta) ? (
         <p className="mt-2 text-[13px] text-acct font-semibold">
           {delta ? `比上次 ${delta > 0 ? '+' : ''}${delta} ${L.u1}。` : ''}{ready ? `已做到 ${top} 下的次數上限，下次可加重 2.5–5%。` : ''}
@@ -745,12 +755,18 @@ function App() {
     const el = tabsRef.current; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'smooth' });
   };
   const onSave = async (date, data) => {
-    const all = await api.saveCheckin(user.uid, date, data); setCheckins(all);
-    const ws = weekStart(new Date()), n = Object.keys(all).filter(k => k >= dkey(ws)).length;
-    setToast(`打卡完成！本週第 ${n} 天，繼續保持`);
+    try {
+      const all = await api.saveCheckin(user.uid, date, data); setCheckins(all);
+      const ws = weekStart(new Date()), n = Object.keys(all).filter(k => k >= dkey(ws)).length;
+      setToast(`打卡完成！本週第 ${n} 天，繼續保持`);
+    } catch (x) { setToast('打卡失敗：' + (x && x.message ? x.message : '請稍後再試')); }
   };
-  const onLog = async (exId, entry) => { setLogs(await api.saveLog(owner, exId, entry)); setToast(`已記錄 ${EX[exId].name}：${entry.kg > 0 ? entry.kg + ' kg' : '自體重'} × ${entry.reps}`); };
-  const onDelLog = async (exId, date) => setLogs(await api.deleteLog(owner, exId, date));
+  const onLog = async (exId, entry) => {
+    const all = await api.saveLog(owner, exId, entry);   // 失敗時丟出錯誤，由紀錄欄顯示原因
+    setLogs(all);
+    setToast(`已記錄 ${EX[exId].name}：${EX[exId].log ? entry.kg + ' ' + EX[exId].log.u1 : entry.kg > 0 ? entry.kg + ' kg' : '自體重'} × ${entry.reps}`);
+  };
+  const onDelLog = async (exId, date) => { try { setLogs(await api.deleteLog(owner, exId, date)); } catch (x) { setToast('刪除失敗：' + x.message); } };
   const tapVersion = () => {
     const now = Date.now(); taps.current = [...taps.current.filter(t => now - t < 3000), now];
     if (taps.current.length >= 5) { taps.current = []; const v = !devFlag; setDevFlag(v); LS.set('fit.dev', v); setToast(v ? '開發者模式已開啟' : '開發者模式已關閉'); if (!v && tab === 'docs') go('overview'); }
