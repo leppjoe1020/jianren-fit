@@ -396,8 +396,8 @@ function LogBox({ ex, rx, entries, onSave, onDelete }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-3">
         <h4 className="font-bold flex items-center gap-1.5"><Icon n="trend" size={16} className="text-acct" />{ex.log ? '訓練紀錄' : '負重紀錄'}</h4>
         <p className="text-[13px] text-mute">
-          {last ? <>上次 {last.date.slice(5).replace('-', '/')}：<b className="text-ink">{fmt(last)}</b></> : '還沒有紀錄'}
-          {best && <span className="ml-2">最佳 <b className="text-ink">{fmt(best)}</b></span>}
+          {last ? <>上次 {last.date.slice(5).replace('-', '/')}：<b className="text-ink">{fmt(last)}</b></> : todayE ? <>今日：<b className="text-ink">{fmt(todayE)}</b></> : '還沒有紀錄'}
+          {best && entries.length > 1 && <span className="ml-2">最佳 <b className="text-ink">{fmt(best)}</b></span>}
         </p>
       </div>
       <form onSubmit={save} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 items-end">
