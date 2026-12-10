@@ -20,7 +20,6 @@ jianren-fit/
 ├─ firestore.rules             Firestore 安全規則
 ├─ firebase.json               Firebase Hosting／規則部署設定（選用）
 ├─ netlify.toml                Netlify 部署設定（選用）
-├─ .github/workflows/deploy.yml  GitHub Pages 自動部署（選用）
 ├─ public/
 │  └─ favicon.svg
 └─ src/
@@ -97,7 +96,7 @@ npm run build      # 產出 dist/ 資料夾
 npm run preview    # 本機預覽打包結果
 ```
 
-網站使用 `#` 網址切換分頁，任何靜態主機都能直接放，不需要額外的轉址設定。下列擇一即可：
+網站使用 `#` 網址切換分頁，任何靜態主機都能直接放，不需要額外的轉址設定。下列擇一即可（目前使用 Vercel）：
 
 ### Vercel（最簡單）
 1. 把專案推到 GitHub。
@@ -108,12 +107,6 @@ npm run preview    # 本機預覽打包結果
 1. 推到 GitHub → <https://app.netlify.com> → Add new site → Import from Git。
 2. `netlify.toml` 已設定好 build 指令與輸出資料夾。
 3. Site configuration → Environment variables 加入 `VITE_` 變數 → Deploy。
-
-### GitHub Pages
-1. 推到 GitHub 的 `main` 分支。
-2. Repo → Settings → Pages → Source 選「GitHub Actions」。
-3. Settings → Secrets and variables → Actions → 新增 `VITE_DATA_SOURCE`、`VITE_FIREBASE_API_KEY`、`VITE_FIREBASE_AUTH_DOMAIN`、`VITE_FIREBASE_PROJECT_ID`、`VITE_FIREBASE_APP_ID`、`VITE_ALLOW_GUEST`。
-4. 之後每次 push 都會由 `.github/workflows/deploy.yml` 自動部署，網址為 `https://帳號.github.io/repo名稱/`。
 
 ### Firebase Hosting
 ```bash
