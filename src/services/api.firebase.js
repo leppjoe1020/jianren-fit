@@ -8,7 +8,7 @@ import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
   signInAnonymously, updateProfile as setAuthProfile, signOut as fbSignOut,
 } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 import { api as localApi } from './api.local.js';   // 未登入時，訓練紀錄與排程先暫存在本機
 
 const app = initializeApp({
@@ -40,11 +40,12 @@ async function profile(u, extra = {}) {
   const base = { displayName: u.displayName || (u.isAnonymous ? '訪客' : '健身夥伴'), email: u.email || '', provider: u.isAnonymous ? 'anonymous' : 'password', ...extra };
   if (!snap.exists()) {
     const gender = (() => { try { return JSON.parse(localStorage.getItem('fit.gender')) || 'male'; } catch (e) { return 'male'; } })();
-    await setDoc(ref, { ...base, gender, weeklyGoal: 5, createdAt: serverTimestamp() });
-    return { uid: u.uid, ...base, gender, weeklyGoal: 5 };
+    await setDoc(ref, { ...base, gender, weeklyGoal: 5, showOnBoard: true, createdAt: serverTimestamp() });
+    return { uid: u.uid, ...base, gender, weeklyGoal: 5, body: null, nutrition: null, showOnBoard: true };
   }
   const d = snap.data();
-  return { uid: u.uid, displayName: d.displayName, email: d.email, provider: d.provider, gender: d.gender, weeklyGoal: d.weeklyGoal };
+  return { uid: u.uid, displayName: d.displayName, email: d.email, provider: d.provider, gender: d.gender, weeklyGoal: d.weeklyGoal,
+    body: d.body || null, nutrition: d.nutrition || null, showOnBoard: d.showOnBoard !== false };
 }
 const isLocal = uid => !uid || uid === 'local';
 const listLogs = async uid => isLocal(uid) ? localApi.listLogs('local') : Object.fromEntries((await getDocs(collection(db, 'users', uid, 'lifts'))).docs.map(d => [d.id, d.data().entries || []]));
@@ -86,6 +87,18 @@ export const api = {
     const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [];
     await setDoc(ref, { entries: cur.filter(e => e.date !== date) });
     return listLogs(uid);
+  },
+
+  // 英雄榜：leaderboard/{uid} 只放暱稱與打卡天數，登入的使用者都能讀，只能寫自己那筆
+  async listBoard() {
+    if (!auth.currentUser) return [];
+    const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy('days', 'desc'), limit(50)));
+    return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  },
+  async syncBoard(uid, entry) {
+    if (isLocal(uid)) return;
+    const ref = doc(db, 'leaderboard', uid);
+    return entry ? setDoc(ref, { ...entry, updatedAt: Date.now() }) : deleteDoc(ref);
   },
 
   async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },

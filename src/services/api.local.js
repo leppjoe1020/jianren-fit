@@ -5,7 +5,8 @@
  * ===================================================================== */
 import { LS, fnv, rid } from '../lib/storage.js';
 
-const pub = u => ({ uid: u.uid, displayName: u.displayName, email: u.email, provider: u.provider, gender: u.gender, weeklyGoal: u.weeklyGoal });
+const pub = u => ({ uid: u.uid, displayName: u.displayName, email: u.email, provider: u.provider, gender: u.gender, weeklyGoal: u.weeklyGoal,
+  body: u.body || null, nutrition: u.nutrition || null, showOnBoard: u.showOnBoard !== false });
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 export const api = {
@@ -53,6 +54,14 @@ export const api = {
     LS.set(`fit.${uid}.lifts`, all); return { ...all };
   },
   async deleteLog(uid, exId, date) { const all = LS.get(`fit.${uid}.lifts`, {}); all[exId] = (all[exId] || []).filter(e => e.date !== date); LS.set(`fit.${uid}.lifts`, all); return { ...all }; },
+
+  // 英雄榜：每位使用者一筆 { displayName, days, weekDays, weekKey, lastDate }（本機模式＝這台瀏覽器上的帳號）
+  async listBoard() { return Object.entries(LS.get('fit.board', {})).map(([uid, e]) => ({ uid, ...e })); },
+  async syncBoard(uid, entry) {
+    const all = LS.get('fit.board', {});
+    if (entry) all[uid] = { ...entry, updatedAt: Date.now() }; else delete all[uid];
+    LS.set('fit.board', all);
+  },
 
   async getSchedule(uid) { return LS.get(`fit.${uid}.schedule`, null); },
   async saveSchedule(uid, s) { LS.set(`fit.${uid}.schedule`, { ...s, updatedAt: Date.now() }); },

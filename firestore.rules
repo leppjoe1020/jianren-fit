@@ -1,9 +1,19 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 每位使用者只能讀寫自己的資料：個人檔案、打卡、訓練紀錄、排程
+    // 每位使用者只能讀寫自己的資料：個人檔案、身體數據、營養目標、打卡、訓練紀錄、排程
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 英雄榜：只有暱稱與打卡天數；登入者都能讀，每人只能寫自己那一筆
+    match /leaderboard/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'days', 'weekDays', 'weekKey', 'lastDate', 'updatedAt'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 30
+        && request.resource.data.days is int && request.resource.data.days >= 0
+        && request.resource.data.weekDays is int && request.resource.data.weekDays >= 0 && request.resource.data.weekDays <= 7;
+      allow delete: if request.auth != null && request.auth.uid == uid;
     }
     // 動作資料庫（若改放 Firestore）：所有人可讀，只能從後台寫入
     match /exercises/{id} {
