@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 每位使用者只能讀寫自己的資料：個人檔案、打卡、訓練紀錄、排程
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // 動作資料庫（若改放 Firestore）：所有人可讀，只能從後台寫入
+    match /exercises/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-g="m">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>健人就是腳勤｜每週個人化健身課表</title>
+<meta name="description" content="男生版／女生版個人化健身課表：每日打卡、47 個動作的動畫示範、組間計時器與負重紀錄。">
+<meta name="theme-color" content="#0a0c0b">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script>
+  /* 在畫面出現前套用上次選的版本，避免深色／淺色閃一下 */
+  try { if (JSON.parse(localStorage.getItem('fit.gender')) === 'female') document.documentElement.dataset.g = 'f'; } catch (e) {}
+</script>
+</head>
+<body>
+<div id="root"><div class="boot">載入課表中…</div></div>
+<script type="module" src="/src/main.jsx"></script>
+</body>
+</html>

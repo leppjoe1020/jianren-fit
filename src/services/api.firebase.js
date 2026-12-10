@@ -1,0 +1,93 @@
+/* =====================================================================
+ * 資料層｜Firebase 版（Firebase Auth：Email/密碼＋Cloud Firestore）
+ * 介面與 api.local.js 完全相同，App 不需要改任何程式。
+ * 設定金鑰放在 .env.local（見 .env.example），不要寫死在程式裡。
+ * ===================================================================== */
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signInAnonymously, updateProfile as setAuthProfile, signOut as fbSignOut,
+} from 'firebase/auth';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { api as localApi } from './api.local.js';   // 未登入時，訓練紀錄與排程先暫存在本機
+
+const app = initializeApp({
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+/* Firebase 錯誤代碼 → 中文提示 */
+const MSG = {
+  'auth/email-already-in-use': '此 Email 已註冊，請直接登入',
+  'auth/invalid-email': 'Email 格式不正確',
+  'auth/weak-password': '密碼至少需要 6 碼',
+  'auth/invalid-credential': 'Email 或密碼錯誤',
+  'auth/wrong-password': 'Email 或密碼錯誤',
+  'auth/user-not-found': 'Email 或密碼錯誤',
+  'auth/too-many-requests': '嘗試次數過多，請稍後再試',
+  'auth/network-request-failed': '網路連線失敗，請檢查網路後再試',
+  'auth/operation-not-allowed': '這個登入方式尚未在 Firebase 啟用',
+};
+const wrap = fn => async (...a) => { try { return await fn(...a); } catch (e) { throw new Error(MSG[e.code] || e.message); } };
+
+/* 讀取（或第一次建立）users/{uid} 個人資料 */
+async function profile(u, extra = {}) {
+  const ref = doc(db, 'users', u.uid), snap = await getDoc(ref);
+  const base = { displayName: u.displayName || (u.isAnonymous ? '訪客' : '健身夥伴'), email: u.email || '', provider: u.isAnonymous ? 'anonymous' : 'password', ...extra };
+  if (!snap.exists()) {
+    const gender = (() => { try { return JSON.parse(localStorage.getItem('fit.gender')) || 'male'; } catch (e) { return 'male'; } })();
+    await setDoc(ref, { ...base, gender, weeklyGoal: 5, createdAt: serverTimestamp() });
+    return { uid: u.uid, ...base, gender, weeklyGoal: 5 };
+  }
+  const d = snap.data();
+  return { uid: u.uid, displayName: d.displayName, email: d.email, provider: d.provider, gender: d.gender, weeklyGoal: d.weeklyGoal };
+}
+const isLocal = uid => !uid || uid === 'local';
+const listLogs = async uid => isLocal(uid) ? localApi.listLogs('local') : Object.fromEntries((await getDocs(collection(db, 'users', uid, 'lifts'))).docs.map(d => [d.id, d.data().entries || []]));
+const listCheckins = async uid => Object.fromEntries((await getDocs(collection(db, 'users', uid, 'checkins'))).docs.map(d => [d.id, d.data()]));
+
+export const api = {
+  mode: 'firebase',
+  guestEnabled: import.meta.env.VITE_ALLOW_GUEST === 'true',   // 需先在 Firebase 啟用「匿名」登入
+  current: () => new Promise(res => { const off = onAuthStateChanged(auth, async u => { off(); res(u ? await profile(u) : null); }); }),
+  signUp: wrap(async ({ name, email, password }) => {
+    if (!name.trim()) throw new Error('請輸入暱稱');
+    const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
+    await setAuthProfile(user, { displayName: name.trim() });
+    return profile(user, { displayName: name.trim() });
+  }),
+  signIn: wrap(async ({ email, password }) => profile((await signInWithEmailAndPassword(auth, email.trim(), password)).user)),
+  signInGuest: wrap(async () => profile((await signInAnonymously(auth)).user)),
+  signOut: () => fbSignOut(auth),
+  updateProfile: (uid, patch) => setDoc(doc(db, 'users', uid), patch, { merge: true }),
+
+  listCheckins,
+  async saveCheckin(uid, date, data) {
+    const ref = doc(db, 'users', uid, 'checkins', date), old = await getDoc(ref);
+    await setDoc(ref, { ...data, date, updatedAt: Date.now(), ...(old.exists() ? {} : { createdAt: Date.now() }) }, { merge: true });
+    return listCheckins(uid);
+  },
+  async deleteCheckin(uid, date) { await deleteDoc(doc(db, 'users', uid, 'checkins', date)); return listCheckins(uid); },
+
+  listLogs,
+  async saveLog(uid, exId, entry) {
+    if (isLocal(uid)) return localApi.saveLog('local', exId, entry);
+    const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [];
+    const entries = [{ ...entry, updatedAt: Date.now() }, ...cur.filter(e => e.date !== entry.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    await setDoc(ref, { entries });
+    return listLogs(uid);
+  },
+  async deleteLog(uid, exId, date) {
+    if (isLocal(uid)) return localApi.deleteLog('local', exId, date);
+    const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [];
+    await setDoc(ref, { entries: cur.filter(e => e.date !== date) });
+    return listLogs(uid);
+  },
+
+  async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },
+  saveSchedule: (uid, s) => isLocal(uid) ? localApi.saveSchedule('local', s) : setDoc(doc(db, 'users', uid, 'schedule', 'current'), { ...s, updatedAt: Date.now() }),
+};
