@@ -8,11 +8,13 @@
    COLOUR/TYPE: 男生版近黑底＋螢光綠；女生版淺米白底＋活力橘；Barlow Condensed 數字 + Noto Sans TC
    LAYOUT: 置頂導覽 → 打卡欄 → 黏性分頁列 → 內容（最寬 1152px） */
 :root, :root[data-g=m] {
-  color-scheme: dark;
-  --bg: 10 12 11; --panel: 17 21 19; --panel2: 24 29 26; --line: 36 43 39; --ink: 233 238 233; --mute: 141 151 143;
-  --acc: 198 255 61; --acct: 198 255 61; --onacc: 10 12 11; --figbg: 13 16 14; --shadow: none;
-  --f-body: #e9eee9; --f-dim: #5f6a63; --f-prop: #262e29; --f-line: #303a34; --f-ground: #29312c;
-  --f-plate: #161a18; --f-steel: #a7b0aa; --f-gear: #56615a; --f-pad: #3a443e; --f-lbl: #5d6760;
+  /* 男生版：淺灰白底＋螢光綠（填色用亮綠、文字用深橄欖綠，白底上才看得清楚） */
+  color-scheme: light;
+  --bg: 243 246 244; --panel: 255 255 255; --panel2: 236 241 238; --line: 221 228 224; --ink: 22 30 26; --mute: 96 108 101;
+  --acc: 132 204 22; --acct: 77 124 15; --onacc: 22 30 26; --figbg: 247 250 248;
+  --shadow: 0 1px 2px rgb(20 40 30 / .05), 0 10px 28px -14px rgb(20 40 30 / .16);
+  --f-body: #1f2924; --f-dim: #b6c2bb; --f-prop: #e6ece8; --f-line: #d5ddd8; --f-ground: #dde4e0;
+  --f-plate: #ffffff; --f-steel: #5f6b64; --f-gear: #9aa6a0; --f-pad: #dfe7e2; --f-lbl: #93a099;
 }
 /* 女生版：淺米白底＋活力橘，線條小人改深色筆畫 */
 :root[data-g=f] {
