@@ -59,7 +59,7 @@ const fromTemplate = (gender, n) => {
   const t = TEMPLATES[gender][n];
   return { template: `${gender}-${n}`, days: Object.fromEntries(DAYK.map((d, i) => [d, t.days[i]])), notes: Object.fromEntries(DAYK.map((d, i) => [d, t.notes[i]])) };
 };
-const goalOf = s => DAYK.filter(d => (s.days[d] || []).some(g => g !== 'cardio')).length || 5;
+const WEEK_DAYS = 7;   // 本週進度一律以 7 天為分母（男女版、手機與電腦都相同，不受課表排程影響）
 
 /* ---------------- 共用 UI ---------------- */
 function Chip({ g, on, onClick, small, disabled }) {
@@ -150,7 +150,7 @@ function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeedLogin }
   useEffect(() => { setSel(rec ? rec.muscles : []); setNote(rec ? rec.note : ''); }, [user && user.uid, rec && rec.updatedAt]);
   const ws = weekStart(today);
   const week = DAYK.map((d, i) => { const x = new Date(ws); x.setDate(ws.getDate() + i); const k = dkey(x); return { k, d: x.getDate(), done: !!checkins[k], today: k === tk, plan: (schedule.days[d] || []).length > 0 }; });
-  const done = week.filter(w => w.done).length, goal = goalOf(schedule);
+  const done = week.filter(w => w.done).length, goal = WEEK_DAYS;
   const plan = schedule.days[DAYK[todayIdx()]] || [];
   const toggle = k => setSel(s => s.includes(k) ? s.filter(x => x !== k) : [...s, k]);
   const submit = () => { if (!user) return onNeedLogin(); if (!sel.length) return; onSave(tk, { muscles: sel, note: note.trim() }); };
