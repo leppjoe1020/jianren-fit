@@ -6,7 +6,7 @@
 import { LS, fnv, rid } from '../lib/storage.js';
 
 const pub = u => ({ uid: u.uid, displayName: u.displayName, email: u.email, provider: u.provider, gender: u.gender, weeklyGoal: u.weeklyGoal,
-  body: u.body || null, nutrition: u.nutrition || null, showOnBoard: u.showOnBoard !== false });
+  body: u.body || null, nutrition: u.nutrition || null, showOnBoard: u.showOnBoard !== false, countExercise: u.countExercise !== false });
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 export const api = {
@@ -62,6 +62,12 @@ export const api = {
     if (entry) all[uid] = { ...entry, updatedAt: Date.now() }; else delete all[uid];
     LS.set('fit.board', all);
   },
+
+  // 飲食紀錄：每天一筆 { items: [...], exercise: [...], water }；食物偏好：{ favorites, recent }
+  async getDay(uid, date) { return LS.get(`fit.${uid}.meals`, {})[date] || null; },
+  async saveDay(uid, date, data) { const all = LS.get(`fit.${uid}.meals`, {}); all[date] = { ...data, date, updatedAt: Date.now() }; LS.set(`fit.${uid}.meals`, all); return all[date]; },
+  async getFoodPrefs(uid) { return LS.get(`fit.${uid}.foodprefs`, null); },
+  async saveFoodPrefs(uid, prefs) { LS.set(`fit.${uid}.foodprefs`, prefs); },
 
   async getSchedule(uid) { return LS.get(`fit.${uid}.schedule`, null); },
   async saveSchedule(uid, s) { LS.set(`fit.${uid}.schedule`, { ...s, updatedAt: Date.now() }); },

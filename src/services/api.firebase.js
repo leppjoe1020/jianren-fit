@@ -41,11 +41,11 @@ async function profile(u, extra = {}) {
   if (!snap.exists()) {
     const gender = (() => { try { return JSON.parse(localStorage.getItem('fit.gender')) || 'male'; } catch (e) { return 'male'; } })();
     await setDoc(ref, { ...base, gender, weeklyGoal: 5, showOnBoard: true, createdAt: serverTimestamp() });
-    return { uid: u.uid, ...base, gender, weeklyGoal: 5, body: null, nutrition: null, showOnBoard: true };
+    return { uid: u.uid, ...base, gender, weeklyGoal: 5, body: null, nutrition: null, showOnBoard: true, countExercise: true };
   }
   const d = snap.data();
   return { uid: u.uid, displayName: d.displayName, email: d.email, provider: d.provider, gender: d.gender, weeklyGoal: d.weeklyGoal,
-    body: d.body || null, nutrition: d.nutrition || null, showOnBoard: d.showOnBoard !== false };
+    body: d.body || null, nutrition: d.nutrition || null, showOnBoard: d.showOnBoard !== false, countExercise: d.countExercise !== false };
 }
 const isLocal = uid => !uid || uid === 'local';
 const listLogs = async uid => isLocal(uid) ? localApi.listLogs('local') : Object.fromEntries((await getDocs(collection(db, 'users', uid, 'lifts'))).docs.map(d => [d.id, d.data().entries || []]));
@@ -100,6 +100,22 @@ export const api = {
     const ref = doc(db, 'leaderboard', uid);
     return entry ? setDoc(ref, { ...entry, updatedAt: Date.now() }) : deleteDoc(ref);
   },
+
+  // 飲食紀錄：users/{uid}/meals/{YYYY-MM-DD}；食物偏好：users/{uid}/prefs/food
+  async getDay(uid, date) {
+    if (isLocal(uid)) return localApi.getDay('local', date);
+    const s = await getDoc(doc(db, 'users', uid, 'meals', date)); return s.exists() ? s.data() : null;
+  },
+  async saveDay(uid, date, data) {
+    if (isLocal(uid)) return localApi.saveDay('local', date, data);
+    const v = { ...data, date, updatedAt: Date.now() };
+    await setDoc(doc(db, 'users', uid, 'meals', date), v); return v;
+  },
+  async getFoodPrefs(uid) {
+    if (isLocal(uid)) return localApi.getFoodPrefs('local');
+    const s = await getDoc(doc(db, 'users', uid, 'prefs', 'food')); return s.exists() ? s.data() : null;
+  },
+  saveFoodPrefs: (uid, prefs) => isLocal(uid) ? localApi.saveFoodPrefs('local', prefs) : setDoc(doc(db, 'users', uid, 'prefs', 'food'), prefs),
 
   async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },
   saveSchedule: (uid, s) => isLocal(uid) ? localApi.saveSchedule('local', s) : setDoc(doc(db, 'users', uid, 'schedule', 'current'), { ...s, updatedAt: Date.now() }),

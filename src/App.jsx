@@ -5,8 +5,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GROUPS, EX, PAGES, TEMPLATES, FOCUS } from './data.js';
 import { buildSeq, sampleSeq, drawScene } from './anim.js';
-import { LS } from './lib/storage.js';
+import { LS, rid } from './lib/storage.js';
 import { ACTIVITY, GOALS, DEFAULT_BODY, calcTargets, macroKcal } from './lib/nutrition.js';
+import { FOOD_CATS, FOODS, EXERCISES, MEALS, mealByTime } from './data/foods.js';
 import { api } from './services/api.js';
 import FIREBASE_SRC from './services/api.firebase.js?raw';
 import RULES_SRC from '../firestore.rules?raw';
@@ -39,10 +40,19 @@ const IC = {
   trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
   history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
   utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', minus: '<path d="M5 12h14"/>',
+  droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
+  pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  run: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
   trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
 };
-const Icon = ({ n, size = 18, className = '' }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+const Icon = ({ n, size = 18, className = '', fill = 'none' }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
     className={className} aria-hidden="true" dangerouslySetInnerHTML={{ __html: IC[n] }} />
 );
 
@@ -150,7 +160,7 @@ function Navbar({ user, gender, setGender, onLogin, onLogout, onSettings, dev })
 
 /* ---------------- 每日打卡欄 ---------------- */
 const MOODS = ['重量突破', '狀態極佳', '泵感十足', '普通', '有點疲勞', '睡眠不足'];
-function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeedLogin, onSettings, board, boardState, onOpenBoard }) {
+function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeedLogin, onSettings, board, boardState, onOpenBoard, todayFood, onFood }) {
   const today = new Date(), tk = dkey(today), rec = checkins[tk];
   const [sel, setSel] = useState([]); const [note, setNote] = useState('');
   useEffect(() => { setSel(rec ? rec.muscles : []); setNote(rec ? rec.note : ''); }, [user && user.uid, rec && rec.updatedAt]);
@@ -177,7 +187,7 @@ function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeedLogin, 
                 title={`${DAYL[i]}${w.done ? '：已打卡' : w.plan ? '：有排課' : '：休息日'}`}>{DAYL[i].slice(1)}</li>
             ))}
           </ol>
-          <NutritionMini user={user} onSettings={onSettings} onNeedLogin={onNeedLogin} />
+          <NutritionMini user={user} day={todayFood} onSettings={onSettings} onNeedLogin={onNeedLogin} onFood={onFood} />
         </div>
         <div className="order-2 md:order-3 md:col-span-2 lg:order-2 lg:col-span-1 rounded-2xl border border-line bg-panel p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -209,8 +219,14 @@ function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeedLogin, 
   );
 }
 
-/* ---------------- 今日營養目標（打卡欄左側） ---------------- */
-function NutritionMini({ user, onSettings, onNeedLogin }) {
+/* ---------------- 今日營養（打卡欄左側）：已攝取／目標 ---------------- */
+const EMPTY_DAY = { items: [], exercise: [], water: 0 };
+const sumDay = d => ((d && d.items) || []).reduce((a, x) => ({ kcal: a.kcal + (x.kcal || 0), protein: a.protein + (x.protein || 0), carbs: a.carbs + (x.carbs || 0), fat: a.fat + (x.fat || 0) }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+const exKcal = d => ((d && d.exercise) || []).reduce((a, e) => a + (e.kcal || 0), 0);
+const r1 = v => Math.round(v * 10) / 10;
+const pct = (v, t) => t > 0 ? Math.min(100, v / t * 100) : 0;
+const waterGoal = u => { const w = u && u.body && +u.body.weight; return w ? Math.max(1500, Math.round(w * 35 / 50) * 50) : 2000; };
+function NutritionMini({ user, day, onSettings, onNeedLogin, onFood }) {
   const n = user && user.nutrition;
   if (!n) return (
     <button onClick={user ? onSettings : onNeedLogin} className="mt-4 w-full flex items-center gap-3 p-3 rounded-xl border border-dashed border-line text-left hover:border-acc/60">
@@ -218,16 +234,18 @@ function NutritionMini({ user, onSettings, onNeedLogin }) {
       <span className="text-sm"><b className="block">設定每日營養目標</b><span className="text-mute text-xs">填寫身體數據，自動算出 TDEE 與三大營養素</span></span>
     </button>
   );
-  const items = [['蛋白質', n.protein], ['碳水', n.carbs], ['脂肪', n.fat]];
+  const sum = sumDay(day), bonus = user.countExercise !== false ? exKcal(day) : 0, target = n.kcal + bonus;
+  const items = [['蛋白質', sum.protein, n.protein], ['碳水', sum.carbs, n.carbs], ['脂肪', sum.fat, n.fat]];
   return (
     <div className="mt-4 rounded-xl border border-line bg-panel p-3">
       <div className="flex items-baseline justify-between">
-        <p className="text-xs text-mute flex items-center gap-1"><Icon n="utensils" size={13} />今日營養目標</p>
-        <button onClick={onSettings} className="text-xs text-acct hover:underline">調整</button>
+        <p className="text-xs text-mute flex items-center gap-1"><Icon n="utensils" size={13} />今日營養</p>
+        <button onClick={onFood} className="text-xs text-acct font-semibold hover:underline">記錄飲食 →</button>
       </div>
-      <p className="mt-1 font-d text-2xl font-bold leading-none tabular-nums">{n.kcal}<span className="text-sm text-mute font-s ml-1">kcal</span></p>
+      <p className="mt-1 font-d text-2xl font-bold leading-none tabular-nums">{Math.round(sum.kcal)}<span className="text-sm text-mute font-s"> / {target} kcal</span></p>
+      <div className="mt-1.5 h-1.5 rounded-full bg-line overflow-hidden"><div className="h-full rounded-full bg-acc" style={{ width: pct(sum.kcal, target) + '%' }} /></div>
       <dl className="mt-2 grid grid-cols-3 gap-1.5 text-center">
-        {items.map(([l, v]) => <div key={l} className="rounded-lg bg-bg border border-line py-1.5"><dt className="text-[11px] text-mute">{l}</dt><dd className="font-d text-base font-bold tabular-nums">{v}<span className="text-[11px] text-mute font-s">g</span></dd></div>)}
+        {items.map(([l, v, t]) => <div key={l} className="rounded-lg bg-bg border border-line py-1.5"><dt className="text-[11px] text-mute">{l}</dt><dd className="font-d text-[15px] font-bold tabular-nums leading-tight">{Math.round(v)}<span className="text-[11px] text-mute font-s">/{t}g</span></dd></div>)}
       </dl>
     </div>
   );
@@ -292,12 +310,12 @@ function BoardModal({ open, onClose, user, board }) {
 
 /* ---------------- 設定：個人資料、TDEE 問卷、每日營養目標 ---------------- */
 function SettingsModal({ open, onClose, user, gender, onSave }) {
-  const [name, setName] = useState(''), [show, setShow] = useState(true);
+  const [name, setName] = useState(''), [show, setShow] = useState(true), [cex, setCex] = useState(true);
   const [body, setBody] = useState(DEFAULT_BODY), [nut, setNut] = useState({ kcal: '', protein: '', carbs: '', fat: '' });
   const [busy, setBusy] = useState(false), [err, setErr] = useState('');
   useEffect(() => {
     if (!open || !user) return;
-    setErr(''); setName(user.displayName || ''); setShow(user.showOnBoard !== false);
+    setErr(''); setName(user.displayName || ''); setShow(user.showOnBoard !== false); setCex(user.countExercise !== false);
     setBody({ ...DEFAULT_BODY, sex: gender === 'female' ? 'female' : 'male', ...(user.body || {}) });
     const n = user.nutrition || {}; setNut({ kcal: n.kcal ?? '', protein: n.protein ?? '', carbs: n.carbs ?? '', fat: n.fat ?? '' });
   }, [open]);
@@ -311,7 +329,7 @@ function SettingsModal({ open, onClose, user, gender, onSave }) {
     const num = v => v === '' || v == null ? null : Math.max(0, Math.round(+v));
     const n = { kcal: num(nut.kcal), protein: num(nut.protein), carbs: num(nut.carbs), fat: num(nut.fat) };
     const hasN = Object.values(n).some(v => v != null);
-    const patch = { displayName: name.trim().slice(0, 30), showOnBoard: show,
+    const patch = { displayName: name.trim().slice(0, 30), showOnBoard: show, countExercise: cex,
       body: { sex: body.sex, age: +body.age || null, height: +body.height || null, weight: +body.weight || null, activity: body.activity, goal: body.goal },
       nutrition: hasN ? { kcal: n.kcal || fromMacros || 0, protein: n.protein || 0, carbs: n.carbs || 0, fat: n.fat || 0 } : null };
     setBusy(true);
@@ -374,6 +392,10 @@ function SettingsModal({ open, onClose, user, gender, onSave }) {
           {[['kcal', '熱量（kcal）'], ['protein', '蛋白質（g）'], ['carbs', '碳水（g）'], ['fat', '脂肪（g）']].map(([k, l]) => (
             <label key={k} className={lbl}>{l}<input className={inp} type="number" inputMode="numeric" min="0" value={nut[k]} onChange={e => setNut(n => ({ ...n, [k]: e.target.value }))} /></label>))}
         </div>
+        <label className="flex items-center justify-between gap-3 p-3 rounded-xl border border-line bg-bg cursor-pointer">
+          <span className="text-sm"><b className="block">將運動消耗計入每日可用熱量</b><span className="text-xs text-mute">關閉後，運動消耗只做紀錄，不會增加剩餘可攝取熱量</span></span>
+          <input type="checkbox" className="w-5 h-5 accent-[rgb(var(--acc))]" checked={cex} onChange={e => setCex(e.target.checked)} />
+        </label>
         {fromMacros > 0 && <p className="text-xs text-mute">三大營養素合計約 <b className="text-ink">{fromMacros} kcal</b>{nut.kcal && Math.abs(fromMacros - nut.kcal) > 100 ? '，和熱量目標差距較大，可以再調整一下' : ''}。</p>}
       </section>
 
@@ -382,6 +404,320 @@ function SettingsModal({ open, onClose, user, gender, onSave }) {
         <button onClick={onClose} className="h-11 px-4 rounded-xl border border-line font-semibold">取消</button>
         <button onClick={save} disabled={busy} className="h-11 px-6 rounded-xl bg-acc text-onacc font-bold hover:brightness-110 disabled:opacity-60">{busy ? '儲存中…' : '儲存設定'}</button>
       </div>
+    </Modal>
+  );
+}
+
+/* =====================================================================
+ * 食物分析：每日攝取、三大營養素、運動消耗、飲水、記錄飲食
+ * ===================================================================== */
+const MACRO = [
+  { k: 'protein', l: '蛋白質', c: '#2bb5a0' },
+  { k: 'carbs', l: '碳水', c: '#e8a634' },
+  { k: 'fat', l: '脂肪', c: '#e8743b' },
+];
+const WD_SHORT = ['一', '二', '三', '四', '五', '六', '日'];
+const snap = f => ({ id: f.id, cat: f.cat || '自訂', name: f.name, serving: f.serving || '1 份', kcal: +f.kcal || 0, protein: +f.protein || 0, carbs: +f.carbs || 0, fat: +f.fat || 0 });
+
+function FoodPage({ user, days, loadDay, saveDay, checkins, prefs, savePrefs, onSettings, onNeedLogin, toast }) {
+  const today = dkey(new Date());
+  const [date, setDate] = useState(today), [wkOff, setWkOff] = useState(0);
+  const [logOpen, setLogOpen] = useState(false), [exOpen, setExOpen] = useState(false);
+  useEffect(() => { if (!days[date]) loadDay(date); }, [date, !!days[date]]);
+  const ws = weekStart(new Date()); ws.setDate(ws.getDate() + wkOff * 7);
+  const strip = Array.from({ length: 7 }, (_, i) => { const x = new Date(ws); x.setDate(ws.getDate() + i); return { k: dkey(x), d: x.getDate(), w: WD_SHORT[i], m: x.getMonth() + 1 }; });
+  const d = days[date] || EMPTY_DAY, sum = sumDay(d), ex = exKcal(d);
+  const n = user && user.nutrition, countEx = !user || user.countExercise !== false;
+  const target = n ? n.kcal + (countEx ? ex : 0) : 0, remain = Math.round(target - sum.kcal);
+  const train = !!checkins[date], isToday = date === today;
+  const update = patch => saveDay(date, { items: d.items || [], exercise: d.exercise || [], water: d.water || 0, ...patch });
+  const addItem = (food, qty, meal) => {
+    const it = { id: rid(), foodId: food.id, name: food.name, serving: food.serving, qty, meal,
+      kcal: Math.round(food.kcal * qty), protein: r1(food.protein * qty), carbs: r1(food.carbs * qty), fat: r1(food.fat * qty), ts: Date.now() };
+    update({ items: [...(d.items || []), it] });
+    savePrefs(p => ({ ...p, recent: [snap(food), ...((p.recent || []).filter(f => f.id !== food.id))].slice(0, 20) }));
+    toast(`已加入 ${food.name}${qty !== 1 ? ' × ' + qty : ''}（${it.kcal} kcal）`);
+  };
+  const delItem = id => update({ items: (d.items || []).filter(x => x.id !== id) });
+  const addEx = e => { update({ exercise: [...(d.exercise || []), { id: rid(), ...e }] }); toast(`已記錄 ${e.name} ${e.minutes} 分鐘（${e.kcal} kcal）`); };
+  const delEx = id => update({ exercise: (d.exercise || []).filter(x => x.id !== id) });
+  const wg = waterGoal(user), water = d.water || 0;
+  const dayLabel = isToday ? '今天' : `${+date.slice(5, 7)}/${+date.slice(8)}`;
+  return (
+    <div className="grid gap-5">
+      <section className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-d text-acct font-bold tracking-wide">NUTRITION</p>
+          <h1 className="font-d text-4xl sm:text-5xl font-extrabold leading-none mt-1">食物分析</h1>
+        </div>
+        {!n && <button onClick={user ? onSettings : onNeedLogin} className="h-11 px-4 rounded-xl border border-acc/50 text-acct font-semibold flex items-center gap-1.5 hover:bg-acc/10"><Icon n="settings" size={16} />先設定每日營養目標</button>}
+      </section>
+
+      <section className="flex items-center gap-1.5" aria-label="選擇日期">
+        <button onClick={() => setWkOff(w => w - 1)} className="grid place-items-center w-10 h-16 shrink-0 rounded-xl hover:bg-panel2" aria-label="上一週"><Icon n="left" /></button>
+        <ol className="flex-1 grid grid-cols-7 gap-1.5">
+          {strip.map(x => {
+            const on = x.k === date, has = days[x.k] && (days[x.k].items || []).length > 0, future = x.k > today;
+            return (
+              <li key={x.k}><button onClick={() => setDate(x.k)} disabled={future} aria-pressed={on}
+                className={`w-full h-16 rounded-2xl border flex flex-col items-center justify-center transition ${on ? 'bg-ink text-bg border-ink' : 'bg-panel border-line hover:border-acc/60'} ${x.k === today && !on ? 'ring-2 ring-acc/50' : ''} disabled:opacity-35`}>
+                <span className={`text-[11px] font-semibold ${on ? 'opacity-80' : 'text-mute'}`}>{x.w}</span>
+                <span className="font-d text-xl font-bold leading-none">{x.d}</span>
+                <span className={`mt-1 w-1 h-1 rounded-full ${has ? (on ? 'bg-bg' : 'bg-acc') : 'bg-transparent'}`} />
+              </button></li>);
+          })}
+        </ol>
+        <button onClick={() => setWkOff(w => Math.min(0, w + 1))} disabled={wkOff >= 0} className="grid place-items-center w-10 h-16 shrink-0 rounded-xl hover:bg-panel2 disabled:opacity-30" aria-label="下一週"><Icon n="right" /></button>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+        <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm text-mute">{dayLabel}攝取</p>
+              <p className="mt-1 leading-none"><b className="font-d text-6xl font-extrabold tabular-nums">{Math.round(sum.kcal)}</b>{n && <span className="font-d text-2xl text-mute font-bold"> / {target}</span>}<span className="text-sm text-mute ml-1">kcal</span></p>
+            </div>
+            {train && <span className="shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-full bg-acc/15 text-acct text-sm font-semibold"><Icon n="dumbbell" size={14} />訓練日</span>}
+          </div>
+          {n ? (
+            <p className={`mt-3 text-sm font-semibold flex flex-wrap items-baseline gap-x-1.5 ${remain < 0 ? 'text-[#e5484d]' : ''}`}>
+              <span className="whitespace-nowrap inline-flex items-baseline gap-1"><Icon n="flame" size={16} className={`self-center ${remain < 0 ? '' : 'text-acct'}`} />
+                {remain >= 0 ? <>剩餘可攝取：<b className="font-d text-lg">{remain}</b> 大卡</> : <>已超過目標 <b className="font-d text-lg">{-remain}</b> 大卡</>}</span>
+              {countEx && ex > 0 && <span className="whitespace-nowrap text-mute font-normal">（已加運動 +{ex}）</span>}
+            </p>
+          ) : <p className="mt-3 text-sm text-mute">設定每日營養目標後，這裡會顯示剩餘可攝取的熱量。</p>}
+          <div className="mt-5 grid gap-4">
+            {MACRO.map(m => {
+              const v = sum[m.k], t = n ? n[m.k] : 0;
+              return (
+                <div key={m.k} className="grid grid-cols-[40px_minmax(0,1fr)] gap-3 items-center">
+                  <span className="grid place-items-center w-10 h-10 rounded-xl" style={{ background: m.c + '22', color: m.c }}><span className="w-3 h-3 rounded-full" style={{ background: m.c }} /></span>
+                  <div>
+                    <div className="flex items-baseline justify-between text-sm"><span className="font-semibold">{m.l}</span><span><b className="font-d text-lg tabular-nums">{r1(v)}</b>{t ? <span className="text-mute"> / {t} g</span> : <span className="text-mute"> g</span>}</span></div>
+                    <div className="mt-1 h-2 rounded-full bg-line overflow-hidden"><div className="h-full rounded-full transition-all" style={{ width: pct(v, t) + '%', background: m.c }} /></div>
+                  </div>
+                </div>);
+            })}
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-2">
+            <button onClick={() => setLogOpen(true)} className="h-12 rounded-2xl bg-acc text-onacc font-bold flex items-center justify-center gap-1.5 hover:brightness-110"><Icon n="plus" size={18} />記錄飲食</button>
+            <button onClick={() => setExOpen(true)} className="h-12 rounded-2xl border border-line font-bold flex items-center justify-center gap-1.5 hover:border-acc/60"><Icon n="run" size={18} />記錄運動消耗</button>
+          </div>
+        </section>
+
+        <div className="grid gap-5">
+          <section className="rounded-2xl border border-line bg-panel p-5">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-bold flex items-center gap-2"><Icon n="droplet" className="text-[#3b8fe8]" />飲水紀錄</h2>
+              <p className="text-sm"><b className="font-d text-lg tabular-nums">{water}</b><span className="text-mute"> / {wg} ml</span></p>
+            </div>
+            <div className="mt-2 h-2 rounded-full bg-line overflow-hidden"><div className="h-full rounded-full bg-[#3b8fe8] transition-all" style={{ width: pct(water, wg) + '%' }} /></div>
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => update({ water: Math.max(0, water - 250) })} disabled={!water} className="h-11 w-12 rounded-xl border border-line grid place-items-center disabled:opacity-40" aria-label="減少 250 毫升"><Icon n="minus" size={16} /></button>
+              <button onClick={() => update({ water: water + 250 })} className="flex-1 h-11 rounded-xl bg-[#3b8fe8] text-white font-bold">＋250 ml</button>
+              <button onClick={() => update({ water: water + 500 })} className="h-11 px-3 rounded-xl border border-line font-semibold">＋500</button>
+            </div>
+            <p className="mt-2 text-xs text-mute">目標以體重 × 35 ml 估算{user && user.body && user.body.weight ? '' : '（未填體重時預設 2000 ml）'}。</p>
+          </section>
+
+          <section className="rounded-2xl border border-line bg-panel p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="font-bold flex items-center gap-2"><Icon n="run" className="text-acct" />運動消耗</h2>
+              <span className="text-sm"><b className="font-d text-lg tabular-nums">{ex}</b><span className="text-mute"> kcal</span></span>
+            </div>
+            {(d.exercise || []).length ? (
+              <ul className="mt-2 grid gap-1">
+                {d.exercise.map(e => (
+                  <li key={e.id} className="flex items-center gap-2 h-10 text-sm">
+                    <span className="flex-1 truncate">{e.name}<span className="text-mute">・{e.minutes} 分鐘</span></span>
+                    <b className="tabular-nums">{e.kcal}</b><span className="text-xs text-mute">kcal</span>
+                    <button onClick={() => delEx(e.id)} className="grid place-items-center w-8 h-8 rounded-lg text-mute hover:text-[#e5484d]" aria-label={`刪除 ${e.name}`}><Icon n="x" size={14} /></button>
+                  </li>))}
+              </ul>
+            ) : <p className="mt-2 text-sm text-mute">還沒有運動紀錄。{n && !countEx && '（目前設定不計入可用熱量）'}</p>}
+          </section>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
+        <h2 className="text-xl font-bold mb-3">{dayLabel}的飲食</h2>
+        {(d.items || []).length ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {MEALS.map(m => {
+              const list = (d.items || []).filter(x => x.meal === m.k);
+              if (!list.length) return null;
+              const tot = list.reduce((a, x) => a + x.kcal, 0);
+              return (
+                <div key={m.k} className="rounded-xl border border-line bg-bg p-3">
+                  <div className="flex items-baseline justify-between mb-1"><h3 className="font-bold">{m.l}</h3><span className="text-sm text-mute"><b className="text-ink tabular-nums">{tot}</b> kcal</span></div>
+                  <ul className="grid">
+                    {list.map(x => (
+                      <li key={x.id} className="flex items-center gap-2 py-2 border-t border-line first:border-t-0">
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate font-semibold text-[15px]">{x.name}{x.qty !== 1 && <span className="text-mute font-normal"> × {x.qty}</span>}</span>
+                          <span className="block text-xs text-mute">{x.serving}・蛋白 {x.protein}・碳水 {x.carbs}・脂肪 {x.fat} g</span>
+                        </span>
+                        <b className="tabular-nums">{x.kcal}</b>
+                        <button onClick={() => delItem(x.id)} className="grid place-items-center w-8 h-8 rounded-lg text-mute hover:text-[#e5484d]" aria-label={`刪除 ${x.name}`}><Icon n="x" size={14} /></button>
+                      </li>))}
+                  </ul>
+                </div>);
+            })}
+          </div>
+        ) : (
+          <div className="py-8 text-center">
+            <p className="text-mute">{dayLabel}還沒有飲食紀錄。</p>
+            <button onClick={() => setLogOpen(true)} className="mt-3 h-11 px-5 rounded-xl bg-acc text-onacc font-bold">＋ 記錄第一餐</button>
+          </div>
+        )}
+        <p className="mt-4 text-xs text-mute">內建食物的營養數值為常見份量的參考值，實際依店家、做法與份量而異。</p>
+      </section>
+
+      <LogFoodModal open={logOpen} onClose={() => setLogOpen(false)} onAdd={addItem} prefs={prefs} savePrefs={savePrefs} isToday={isToday} />
+      <ExerciseModal open={exOpen} onClose={() => setExOpen(false)} onAdd={addEx} user={user} />
+    </div>
+  );
+}
+
+function FoodRow({ f, fav, onPick, onFav }) {
+  return (
+    <li className="flex items-center gap-1">
+      <button onClick={() => onPick(f)} className="flex-1 min-w-0 text-left flex items-center gap-3 px-2 py-2.5 rounded-xl hover:bg-panel2">
+        <span className="min-w-0 flex-1"><b className="block truncate text-[15px]">{f.name}</b>
+          <span className="block text-xs text-mute truncate">{f.serving}・蛋白 {f.protein}・碳水 {f.carbs}・脂肪 {f.fat} g</span></span>
+        <span className="shrink-0 text-right"><b className="font-d text-lg tabular-nums">{f.kcal}</b><span className="block text-[11px] text-mute -mt-1">kcal</span></span>
+      </button>
+      <button onClick={() => onFav(f)} className={`grid place-items-center w-10 h-10 rounded-lg shrink-0 ${fav ? 'text-[#f5b301]' : 'text-mute hover:text-ink'}`} aria-label={fav ? `從最愛移除 ${f.name}` : `把 ${f.name} 加入最愛`} aria-pressed={fav}>
+        <Icon n="star" size={18} fill={fav ? 'currentColor' : 'none'} />
+      </button>
+    </li>
+  );
+}
+
+function LogFoodModal({ open, onClose, onAdd, prefs, savePrefs, isToday }) {
+  const [view, setView] = useState('home'), [q, setQ] = useState(''), [cat, setCat] = useState('全部');
+  const [pick, setPick] = useState(null), [qty, setQty] = useState(1), [meal, setMeal] = useState('lunch');
+  const [m, setM] = useState({ name: '', serving: '', kcal: '', protein: '', carbs: '', fat: '', fav: true }), [err, setErr] = useState('');
+  useEffect(() => { if (open) { setView('home'); setQ(''); setCat('全部'); setPick(null); setErr(''); setMeal(mealByTime()); setM({ name: '', serving: '', kcal: '', protein: '', carbs: '', fat: '', fav: true }); } }, [open]);
+  const favs = prefs.favorites || [], recent = prefs.recent || [];
+  const isFav = f => favs.some(x => x.id === f.id);
+  const toggleFav = f => savePrefs(p => { const fs = p.favorites || []; return { ...p, favorites: fs.some(x => x.id === f.id) ? fs.filter(x => x.id !== f.id) : [snap(f), ...fs].slice(0, 100) }; });
+  const choose = f => { setPick(f); setQty(1); setView('confirm'); };
+  const custom = favs.filter(f => !FOODS.some(x => x.id === f.id));
+  const all = [...FOODS, ...custom];
+  const list = view === 'fav' ? favs : view === 'recent' ? recent : view === 'supp' ? all.filter(f => f.cat === '補充品')
+    : all.filter(f => (cat === '全部' || f.cat === cat) && (!q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase())));
+  const titles = { home: '記錄飲食', search: '搜尋食物', fav: '我的最愛', recent: '最近吃過', supp: '補充品', manual: '手動輸入', confirm: '加入飲食紀錄' };
+  const back = <button onClick={() => setView(view === 'confirm' ? (pick && pick._from) || 'search' : 'home')} className="-mt-1 mb-3 inline-flex items-center gap-1 h-9 text-sm text-mute hover:text-ink"><Icon n="left" size={16} />返回</button>;
+  const mealSeg = (
+    <div className="grid grid-cols-4 p-1 rounded-xl bg-bg border border-line">
+      {MEALS.map(x => <button key={x.k} type="button" onClick={() => setMeal(x.k)} className={`h-9 rounded-lg text-sm font-semibold ${meal === x.k ? 'bg-acc text-onacc' : 'text-mute hover:text-ink'}`}>{x.l}</button>)}
+    </div>);
+  const inp = 'mt-1 w-full h-11 rounded-xl bg-bg border border-line px-3 text-base text-ink focus:outline-none focus:border-acc';
+  const go = v => { setView(v); setQ(''); setCat('全部'); };
+  const tiles = [['search', '搜尋食物', 'search', `內建 ${FOODS.length} 種常見食物`], ['fav', '我的最愛', 'heart', `${favs.length} 項`], ['manual', '手動輸入', 'pencil', '自己填營養數值'],
+    ['supp', '補充品', 'pill', '乳清、肌酸、魚油…'], ['recent', '最近吃過', 'clock', recent.length ? `${recent.length} 項` : '還沒有紀錄']];
+  const saveManual = e => {
+    e.preventDefault(); setErr('');
+    if (!m.name.trim()) return setErr('請輸入食物名稱');
+    const macros = { protein: +m.protein || 0, carbs: +m.carbs || 0, fat: +m.fat || 0 };
+    const kcal = m.kcal !== '' ? +m.kcal : macroKcal(macros);
+    if (!(kcal >= 0)) return setErr('請輸入熱量');
+    const f = { id: 'c_' + rid(), cat: '自訂', name: m.name.trim().slice(0, 40), serving: m.serving.trim() || '1 份', kcal: Math.round(kcal), ...macros };
+    if (m.fav) savePrefs(p => ({ ...p, favorites: [snap(f), ...(p.favorites || [])].slice(0, 100) }));
+    onAdd(f, 1, meal); onClose();
+  };
+  return (
+    <Modal open={open} onClose={onClose} title={titles[view]} wide>
+      {view === 'home' && (
+        <div className="grid grid-cols-2 gap-3">
+          {tiles.map(([k, l, ic, sub], i) => (
+            <button key={k} onClick={() => go(k)} className={`rounded-2xl bg-bg border border-line p-5 flex flex-col items-center justify-center gap-2 text-center hover:border-acc/60 min-h-[132px] ${i === tiles.length - 1 ? 'col-span-2 min-h-[88px] flex-row gap-3' : ''}`}>
+              <Icon n={ic} size={30} className={k === 'fav' ? 'text-[#e5484d]' : 'text-acct'} fill={k === 'fav' ? 'currentColor' : 'none'} />
+              <span><b className="block text-base">{l}</b><span className="block text-xs text-mute mt-0.5">{sub}</span></span>
+            </button>))}
+          {!isToday && <p className="col-span-2 text-xs text-mute text-center">正在補記其他日期的飲食。</p>}
+        </div>
+      )}
+      {['search', 'fav', 'recent', 'supp'].includes(view) && (<>
+        {back}
+        {view === 'search' && (<>
+          <label className="relative block"><span className="sr-only">搜尋食物</span><Icon n="search" size={16} className="absolute left-3.5 top-3.5 text-mute" />
+            <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="想吃什麼？例如：雞胸肉、便當、珍奶" className="w-full h-11 rounded-xl bg-bg border border-line pl-10 pr-3 text-base text-ink focus:outline-none focus:border-acc" /></label>
+          <div className="mt-3 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1">
+            {['全部', ...FOOD_CATS, ...(custom.length ? ['自訂'] : [])].map(c => <button key={c} onClick={() => setCat(c)} className={`shrink-0 h-9 px-3.5 rounded-full text-sm font-semibold border ${cat === c ? 'bg-acc text-onacc border-acc' : 'border-line text-mute hover:text-ink'}`}>{c}</button>)}
+          </div>
+        </>)}
+        {list.length ? (
+          <ul className="mt-2 grid">{list.map(f => <FoodRow key={f.id} f={f} fav={isFav(f)} onPick={x => choose({ ...x, _from: view })} onFav={toggleFav} />)}</ul>
+        ) : (
+          <div className="py-8 text-center text-sm text-mute">
+            {view === 'fav' ? '還沒有最愛的食物，在清單上點星號就能加入。' : view === 'recent' ? '還沒有紀錄，加入過的食物會出現在這裡。' : '找不到這個食物。'}
+            {view !== 'recent' && <button onClick={() => { setM(x => ({ ...x, name: q })); setView('manual'); }} className="block mx-auto mt-3 h-10 px-4 rounded-xl border border-line text-ink font-semibold">改用手動輸入</button>}
+          </div>
+        )}
+      </>)}
+      {view === 'confirm' && pick && (<>
+        {back}
+        <div className="rounded-2xl bg-bg border border-line p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div><b className="text-lg">{pick.name}</b><p className="text-sm text-mute">每 {pick.serving}：{pick.kcal} kcal</p></div>
+            <button onClick={() => toggleFav(pick)} className={`grid place-items-center w-10 h-10 rounded-lg ${isFav(pick) ? 'text-[#f5b301]' : 'text-mute'}`} aria-label="切換最愛"><Icon n="star" size={20} fill={isFav(pick) ? 'currentColor' : 'none'} /></button>
+          </div>
+          <p className="mt-4 text-xs text-mute mb-1">份量</p>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setQty(v => Math.max(0.5, r1(v - 0.5)))} className="grid place-items-center w-11 h-11 rounded-xl border border-line" aria-label="減少份量"><Icon n="minus" size={16} /></button>
+            <span className="w-16 text-center font-d text-2xl font-bold tabular-nums">{qty}</span>
+            <button onClick={() => setQty(v => Math.min(20, r1(v + 0.5)))} className="grid place-items-center w-11 h-11 rounded-xl border border-line" aria-label="增加份量"><Icon n="plus" size={16} /></button>
+            <div className="ml-auto flex gap-1">{[0.5, 1, 2].map(v => <button key={v} onClick={() => setQty(v)} className={`h-9 px-3 rounded-lg text-sm border ${qty === v ? 'border-acc text-acct font-bold' : 'border-line text-mute'}`}>{v}</button>)}</div>
+          </div>
+          <p className="mt-4 text-xs text-mute mb-1">餐別</p>
+          {mealSeg}
+          <div className="mt-4 grid grid-cols-4 gap-2 text-center">
+            {[['熱量', Math.round(pick.kcal * qty), 'kcal'], ['蛋白質', r1(pick.protein * qty), 'g'], ['碳水', r1(pick.carbs * qty), 'g'], ['脂肪', r1(pick.fat * qty), 'g']].map(([l, v, u]) => (
+              <div key={l} className="rounded-xl bg-panel border border-line py-2"><p className="text-[11px] text-mute">{l}</p><p className="font-d text-lg font-bold tabular-nums">{v}<span className="text-[11px] text-mute font-s">{u}</span></p></div>))}
+          </div>
+        </div>
+        <button onClick={() => { onAdd(pick, qty, meal); onClose(); }} className="mt-4 w-full h-12 rounded-2xl bg-acc text-onacc font-bold hover:brightness-110">加入{MEALS.find(x => x.k === meal).l}</button>
+      </>)}
+      {view === 'manual' && (<>
+        {back}
+        <form onSubmit={saveManual} className="grid gap-3">
+          <label className="text-xs text-mute">食物名稱<input className={inp} value={m.name} onChange={e => setM({ ...m, name: e.target.value })} placeholder="例如：媽媽的滷雞腿便當" /></label>
+          <label className="text-xs text-mute">份量說明（選填）<input className={inp} value={m.serving} onChange={e => setM({ ...m, serving: e.target.value })} placeholder="例如：1 份、200g" /></label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[['kcal', '熱量 kcal'], ['protein', '蛋白質 g'], ['carbs', '碳水 g'], ['fat', '脂肪 g']].map(([k, l]) => (
+              <label key={k} className="text-xs text-mute">{l}<input className={inp} type="number" inputMode="decimal" min="0" step="0.1" value={m[k]} onChange={e => setM({ ...m, [k]: e.target.value })} /></label>))}
+          </div>
+          {m.kcal === '' && macroKcal(m) > 0 && <p className="text-xs text-mute">沒填熱量時，會用三大營養素換算：約 {macroKcal(m)} kcal</p>}
+          <div><p className="text-xs text-mute mb-1">餐別</p>{mealSeg}</div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="w-5 h-5 accent-[rgb(var(--acc))]" checked={m.fav} onChange={e => setM({ ...m, fav: e.target.checked })} />存到我的最愛，下次直接選</label>
+          {err && <p role="alert" className="text-sm font-semibold text-[#e5484d]">{err}</p>}
+          <button className="h-12 rounded-2xl bg-acc text-onacc font-bold hover:brightness-110">加入{MEALS.find(x => x.k === meal).l}</button>
+        </form>
+      </>)}
+    </Modal>
+  );
+}
+
+function ExerciseModal({ open, onClose, onAdd, user }) {
+  const [k, setK] = useState('weights'), [min, setMin] = useState('60'), [over, setOver] = useState(null);   // over = 使用者自己改的消耗值
+  const w = (user && user.body && +user.body.weight) || 65, e = EXERCISES.find(x => x.k === k);
+  const est = Math.round(e.met * w * ((+min || 0) / 60)), kcal = over != null ? over : String(est);
+  useEffect(() => { if (open) setOver(null); }, [open]);
+  const inp = 'mt-1 w-full h-11 rounded-xl bg-bg border border-line px-3 text-base text-ink tabular-nums focus:outline-none focus:border-acc';
+  return (
+    <Modal open={open} onClose={onClose} title="記錄運動消耗">
+      <p className="text-xs text-mute mb-1">運動種類</p>
+      <div className="grid gap-1.5 max-h-[38vh] overflow-auto pr-1">
+        {EXERCISES.map(x => <button key={x.k} onClick={() => { setK(x.k); setOver(null); }} className={`flex items-center justify-between px-3 h-11 rounded-xl border text-left text-sm ${k === x.k ? 'border-acc bg-acc/10 font-semibold' : 'border-line bg-bg hover:border-acc/50'}`}>{x.l}<span className="text-xs text-mute">MET {x.met}</span></button>)}
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <label className="text-xs text-mute">時間（分鐘）<input className={inp} type="number" inputMode="numeric" min="1" value={min} onChange={x => { setMin(x.target.value); setOver(null); }} /></label>
+        <label className="text-xs text-mute">消耗（kcal，可修改）<input className={inp} type="number" inputMode="numeric" min="0" value={kcal} onChange={x => setOver(x.target.value)} /></label>
+      </div>
+      <p className="mt-2 text-xs text-mute">以體重 {w} kg 估算{user && user.body && user.body.weight ? '' : '（未填體重，先用 65 kg，可到設定填寫）'}：MET × 體重 × 時間。手錶或器材有顯示消耗的話，直接改成那個數字。</p>
+      <button onClick={() => { const v = Math.round(+kcal); if (!(v >= 0) || !(+min > 0)) return; onAdd({ name: e.l, minutes: +min, kcal: v }); onClose(); }} className="mt-4 w-full h-12 rounded-2xl bg-acc text-onacc font-bold hover:brightness-110">加入運動紀錄</button>
     </Modal>
   );
 }
@@ -825,6 +1161,7 @@ const DOCS = [
 ├─ CheckinBar：今日日期、本週進度（/7 天）、今日營養目標｜肌群多選、備註、完成打卡、歷史痕跡｜英雄榜
 ├─ Tabs（手機版橫向滑動）
 │  ├─ #overview   總覽與週課表（建議分化、排程器、訓練量）
+│  ├─ #food       食物分析（攝取／目標、三大營養素、飲水、運動消耗、記錄飲食）
 │  ├─ #chest      胸部訓練        ✅
 │  ├─ #back       背部訓練        ✅
 │  ├─ #legs       腿部訓練        ✅
@@ -860,6 +1197,7 @@ const DOCS = [
   gender: "male" | "female"        // 男生版/女生版偏好
   weeklyGoal: number               // 每週目標天數
   showOnBoard: boolean             // 是否顯示在英雄榜
+  countExercise: boolean           // 運動消耗是否計入每日可用熱量
   body: { sex, age, height, weight, activity, goal }      // TDEE 問卷（只有本人可讀）
   nutrition: { kcal, protein, carbs, fat }                // 每日營養目標
   createdAt: Timestamp
@@ -873,6 +1211,15 @@ users/{uid}/checkins/{YYYY-MM-DD}  // 以日期當文件 ID：一天一筆、可
 users/{uid}/lifts/{exerciseId}     // 每個動作一份文件，保留最近 60 筆
   entries: [{ date: "2026-12-10", kg: 60, reps: 8, updatedAt: number }]   // 新到舊、同一天覆寫
   // 有氧類沿用同欄位：kg = 分鐘、reps = 坡度% 或距離 m（顯示單位寫在 exercises.log）
+
+users/{uid}/meals/{YYYY-MM-DD}     // 食物分析：每天一份
+  items: [{ id, foodId, name, serving, qty, meal(breakfast|lunch|dinner|snack), kcal, protein, carbs, fat, ts }]
+  exercise: [{ id, name, minutes, kcal }]
+  water: number（ml）
+
+users/{uid}/prefs/food             // 我的最愛與最近吃過（食物快照）
+  favorites: [{ id, cat, name, serving, kcal, protein, carbs, fat }]
+  recent:    [ 同上，最多 20 筆 ]
 
 users/{uid}/schedule/current       // Firestore 不支援巢狀陣列，所以用 map
   template: "male-5" | "female-4" | null
@@ -923,7 +1270,7 @@ function Docs() {
 }
 
 /* ---------------- App ---------------- */
-const TABS = [['overview', '總覽與週課表'], ['chest', '胸部'], ['back', '背部'], ['legs', '腿部'], ['shoulders', '肩部'], ['core', '腹部核心'], ['biceps', '二頭肌'], ['triceps', '三頭肌'], ['cardio', '有氧與恢復']];
+const TABS = [['overview', '總覽與週課表'], ['food', '食物分析'], ['chest', '胸部'], ['back', '背部'], ['legs', '腿部'], ['shoulders', '肩部'], ['core', '腹部核心'], ['biceps', '二頭肌'], ['triceps', '三頭肌'], ['cardio', '有氧與恢復']];
 const READY = TABS.map(t => t[0]);
 const readHash = () => { const h = (location.hash || '').slice(1); return h === 'docs' || h === 'dev' ? 'docs' : TABS.some(t => t[0] === h) ? h : 'overview'; };
 
@@ -938,6 +1285,7 @@ function App() {
   const [board, setBoard] = useState([]), [boardState, setBoardState] = useState('idle');
   const [ckUid, setCkUid] = useState(null);   // 打卡資料已載入的帳號（避免還沒載入就用 0 天覆蓋英雄榜）
   const boardSig = useRef('');
+  const [days, setDays] = useState({}), [foodPrefs, setFoodPrefs] = useState({ favorites: [], recent: [] });
   const [toast, setToast] = useState('');
   const [logs, setLogs] = useState({});
   const [devFlag, setDevFlag] = useState(() => { try { if (/[?&]dev=1/.test(location.search) || location.hash === '#dev') LS.set('fit.dev', true); } catch (e) {} return LS.get('fit.dev', false); });
@@ -962,6 +1310,24 @@ function App() {
   useEffect(() => { const h = () => setTab(readHash()); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
+  const loadDay = async date => {
+    let d = null; try { d = await api.getDay(owner, date); } catch (e) {}
+    setDays(m => ({ ...m, [date]: d || EMPTY_DAY }));
+  };
+  const saveDay = async (date, data) => {
+    setDays(m => ({ ...m, [date]: data }));
+    try { await api.saveDay(owner, date, data); } catch (x) { setToast('儲存失敗：' + (x && x.message ? x.message : '請稍後再試')); loadDay(date); }
+  };
+  const prefsRef = useRef(foodPrefs); prefsRef.current = foodPrefs;
+  const savePrefs = upd => {   // 可傳入函式：以最新的偏好計算，連續兩次儲存也不會互相覆蓋
+    const next = typeof upd === 'function' ? upd(prefsRef.current) : upd;
+    prefsRef.current = next; setFoodPrefs(next);
+    api.saveFoodPrefs(owner, next).catch(() => {});
+  };
+  useEffect(() => {
+    setDays({}); loadDay(dkey(new Date()));
+    api.getFoodPrefs(owner).then(p => setFoodPrefs({ favorites: [], recent: [], ...(p || {}) })).catch(() => {});
+  }, [owner]);
   const loadBoard = () => {
     if (!user) { setBoard([]); return; }
     setBoardState('loading');
@@ -1014,7 +1380,8 @@ function App() {
       <Navbar user={user} gender={gender} setGender={setGender} dev={dev} onLogin={() => setAuthOpen(true)} onSettings={() => setSetOpen(true)}
         onLogout={async () => { await api.signOut(); setUser(null); setToast('已登出'); }} />
       <CheckinBar user={user} checkins={checkins} schedule={schedule} onSave={onSave} onOpenCal={() => setCalOpen(true)} onNeedLogin={() => setAuthOpen(true)}
-        onSettings={() => setSetOpen(true)} board={board} boardState={boardState} onOpenBoard={() => setBoardOpen(true)} />
+        onSettings={() => setSetOpen(true)} board={board} boardState={boardState} onOpenBoard={() => setBoardOpen(true)}
+        todayFood={days[dkey(new Date())]} onFood={() => go('food')} />
       <nav ref={tabsRef} className="sticky top-16 z-30 border-b border-line bg-bg/95 backdrop-blur" aria-label="肌群分頁">
         <div ref={stripRef} className="tabfade lg:[mask-image:none] lg:[-webkit-mask-image:none] mx-auto max-w-6xl px-2 sm:px-4 flex gap-0.5 overflow-x-auto overscroll-x-contain snap-x scroll-px-4 no-scrollbar touch-pan-x">
           {TABS.map(([id, l]) => (
@@ -1028,6 +1395,8 @@ function App() {
       </nav>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {tab === 'overview' && <Overview gender={gender} schedule={schedule} setSchedule={setSchedule} isTemplate={!saved || !!schedule.template} go={go} />}
+        {tab === 'food' && <FoodPage user={user} days={days} loadDay={loadDay} saveDay={saveDay} checkins={checkins} prefs={foodPrefs} savePrefs={savePrefs}
+          onSettings={() => setSetOpen(true)} onNeedLogin={() => setAuthOpen(true)} toast={setToast} />}
         {PAGES[tab] && <GroupPage id={tab} gender={gender} logs={logs} onLog={onLog} onDelLog={onDelLog} />}
         {tab === 'docs' && (dev ? <Docs /> : <div className="rounded-2xl border border-line bg-panel p-8 max-w-xl"><h1 className="text-2xl font-bold">找不到這個頁面</h1><button onClick={() => go('overview')} className="mt-4 h-11 px-4 rounded-xl bg-acc text-onacc font-bold">回到總覽</button></div>)}
       </main>
