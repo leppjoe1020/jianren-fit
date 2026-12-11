@@ -869,7 +869,7 @@ function LogClassModal({ open, onClose, entry, user, onLog }) {
   const set = (k, v) => setF(x => ({ ...x, [k]: v }));
   const w = (user && user.body && +user.body.weight) || 65;
   const est = classKcal(f.cat, f.intensity, +f.minutes || 0, w), kcal = f.kcal != null ? f.kcal : String(est);
-  const muscles = f.muscles || CCAT[f.cat].muscles;
+  const muscles = [...new Set(['classes', ...(f.muscles || CCAT[f.cat].muscles)])];   // 團課一定勾「團課」，再加上課程對應的肌群
   const inp = 'mt-1 w-full h-11 rounded-xl bg-bg border border-line px-3 text-base text-ink focus:outline-none focus:border-acc';
   const save = async () => {
     setErr('');

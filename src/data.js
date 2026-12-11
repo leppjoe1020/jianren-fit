@@ -7,6 +7,7 @@ export const GROUPS = [
   { k: 'legs', l: '腿', c: '#a3e635' }, { k: 'shoulders', l: '肩', c: '#ffb020' },
   { k: 'biceps', l: '二頭', c: '#c084fc' }, { k: 'triceps', l: '三頭', c: '#f472b6' },
   { k: 'core', l: '核心/腹', c: '#2dd4bf' }, { k: 'cardio', l: '有氧/其他', c: '#94a3b8' },
+  { k: 'classes', l: '團課', c: '#6366f1' },
 ];
 
 export const EX = {
