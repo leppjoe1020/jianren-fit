@@ -45,6 +45,7 @@ const IC = {
   droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
   star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  watch: '<circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/>',
   pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/>',
   pill: '<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
@@ -441,6 +442,13 @@ function FoodPage({ user, days, loadDay, saveDay, checkins, prefs, savePrefs, on
     toast(`已加入 ${food.name}${qty !== 1 ? ' × ' + qty : ''}（${it.kcal} kcal）`);
   };
   const delItem = id => update({ items: (d.items || []).filter(x => x.id !== id) });
+  // Garmin 匯入：同一餐（或全日）重匯會覆蓋舊的，不會重複計算；全日與分餐互斥
+  const importGarmin = (meal, v) => {
+    const keep = (d.items || []).filter(x => x.src !== 'garmin' || (meal === 'day' ? false : x.meal !== meal && x.meal !== 'day'));
+    const it = { id: rid(), src: 'garmin', foodId: 'garmin', name: 'Garmin 匯入', serving: meal === 'day' ? '全日總計' : MEALS.find(x => x.k === meal).l + '總計', qty: 1, meal, ...v, ts: Date.now() };
+    update({ items: [...keep, it] });
+    toast(`已從 Garmin 匯入${meal === 'day' ? '全日' : MEALS.find(x => x.k === meal).l}（${v.kcal} kcal）`);
+  };
   const addEx = e => { update({ exercise: [...(d.exercise || []), { id: rid(), ...e }] }); toast(`已記錄 ${e.name} ${e.minutes} 分鐘（${e.kcal} kcal）`); };
   const delEx = id => update({ exercise: (d.exercise || []).filter(x => x.id !== id) });
   const wg = waterGoal(user), water = d.water || 0;
@@ -545,7 +553,7 @@ function FoodPage({ user, days, loadDay, saveDay, checkins, prefs, savePrefs, on
         <h2 className="text-xl font-bold mb-3">{dayLabel}的飲食</h2>
         {(d.items || []).length ? (
           <div className="grid gap-4 md:grid-cols-2">
-            {MEALS.map(m => {
+            {[...MEALS, GARMIN_DAY].map(m => {
               const list = (d.items || []).filter(x => x.meal === m.k);
               if (!list.length) return null;
               const tot = list.reduce((a, x) => a + x.kcal, 0);
@@ -556,7 +564,7 @@ function FoodPage({ user, days, loadDay, saveDay, checkins, prefs, savePrefs, on
                     {list.map(x => (
                       <li key={x.id} className="flex items-center gap-2 py-2 border-t border-line first:border-t-0">
                         <span className="flex-1 min-w-0">
-                          <span className="block truncate font-semibold text-[15px]">{x.name}{x.qty !== 1 && <span className="text-mute font-normal"> × {x.qty}</span>}</span>
+                          <span className="block truncate font-semibold text-[15px]">{x.src === 'garmin' && <Icon n="watch" size={14} className="inline -mt-0.5 mr-1 text-acct" />}{x.name}{x.qty !== 1 && <span className="text-mute font-normal"> × {x.qty}</span>}</span>
                           <span className="block text-xs text-mute">{x.serving}・蛋白 {x.protein}・碳水 {x.carbs}・脂肪 {x.fat} g</span>
                         </span>
                         <b className="tabular-nums">{x.kcal}</b>
@@ -575,11 +583,13 @@ function FoodPage({ user, days, loadDay, saveDay, checkins, prefs, savePrefs, on
         <p className="mt-4 text-xs text-mute">內建食物的營養數值為常見份量的參考值，實際依店家、做法與份量而異。</p>
       </section>
 
-      <LogFoodModal open={logOpen} onClose={() => setLogOpen(false)} onAdd={addItem} prefs={prefs} savePrefs={savePrefs} isToday={isToday} />
+      <LogFoodModal open={logOpen} onClose={() => setLogOpen(false)} onAdd={addItem} onGarmin={importGarmin} garminItems={(d.items || []).filter(x => x.src === 'garmin')} prefs={prefs} savePrefs={savePrefs} isToday={isToday} />
       <ExerciseModal open={exOpen} onClose={() => setExOpen(false)} onAdd={addEx} user={user} />
     </div>
   );
 }
+
+const GARMIN_DAY = { k: 'day', l: '全日（Garmin）' };
 
 function FoodRow({ f, fav, onPick, onFav }) {
   return (
@@ -596,7 +606,7 @@ function FoodRow({ f, fav, onPick, onFav }) {
   );
 }
 
-function LogFoodModal({ open, onClose, onAdd, prefs, savePrefs, isToday }) {
+function LogFoodModal({ open, onClose, onAdd, onGarmin, garminItems = [], prefs, savePrefs, isToday }) {
   const [view, setView] = useState('home'), [q, setQ] = useState(''), [cat, setCat] = useState('全部');
   const [pick, setPick] = useState(null), [qty, setQty] = useState(1), [meal, setMeal] = useState('lunch');
   const [m, setM] = useState({ name: '', serving: '', kcal: '', protein: '', carbs: '', fat: '', fav: true }), [err, setErr] = useState('');
@@ -609,16 +619,25 @@ function LogFoodModal({ open, onClose, onAdd, prefs, savePrefs, isToday }) {
   const all = [...FOODS, ...custom];
   const list = view === 'fav' ? favs : view === 'recent' ? recent : view === 'supp' ? all.filter(f => f.cat === '補充品')
     : all.filter(f => (cat === '全部' || f.cat === cat) && (!q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase())));
-  const titles = { home: '記錄飲食', search: '搜尋食物', fav: '我的最愛', recent: '最近吃過', supp: '補充品', manual: '手動輸入', confirm: '加入飲食紀錄' };
+  const [g, setG] = useState({ meal: 'lunch', kcal: '', protein: '', fat: '', carbs: '' });
+  const pickG = mk => { const o = garminItems.find(x => x.meal === mk); setErr(''); setG(o ? { meal: mk, kcal: String(o.kcal), protein: String(o.protein), fat: String(o.fat), carbs: String(o.carbs) } : { meal: mk, kcal: '', protein: '', fat: '', carbs: '' }); };
+  const saveGarmin = e => {
+    e.preventDefault(); setErr('');
+    const v = { protein: r1(+g.protein || 0), fat: r1(+g.fat || 0), carbs: r1(+g.carbs || 0) };
+    const kcal = g.kcal !== '' ? Math.round(+g.kcal) : macroKcal(v);
+    if (!(kcal > 0)) return setErr('請至少輸入熱量（Cal）');
+    onGarmin(g.meal, { kcal, ...v }); onClose();
+  };
+  const titles = { garmin: '從 Garmin 匯入', home: '記錄飲食', search: '搜尋食物', fav: '我的最愛', recent: '最近吃過', supp: '補充品', manual: '手動輸入', confirm: '加入飲食紀錄' };
   const back = <button onClick={() => setView(view === 'confirm' ? (pick && pick._from) || 'search' : 'home')} className="-mt-1 mb-3 inline-flex items-center gap-1 h-9 text-sm text-mute hover:text-ink"><Icon n="left" size={16} />返回</button>;
   const mealSeg = (
     <div className="grid grid-cols-4 p-1 rounded-xl bg-bg border border-line">
       {MEALS.map(x => <button key={x.k} type="button" onClick={() => setMeal(x.k)} className={`h-9 rounded-lg text-sm font-semibold ${meal === x.k ? 'bg-acc text-onacc' : 'text-mute hover:text-ink'}`}>{x.l}</button>)}
     </div>);
   const inp = 'mt-1 w-full h-11 rounded-xl bg-bg border border-line px-3 text-base text-ink focus:outline-none focus:border-acc';
-  const go = v => { setView(v); setQ(''); setCat('全部'); };
+  const go = v => { setView(v); setQ(''); setCat('全部'); if (v === 'garmin') pickG(garminItems.length && garminItems.every(x => x.meal === 'day') ? 'day' : meal); };
   const tiles = [['search', '搜尋食物', 'search', `內建 ${FOODS.length} 種常見食物`], ['fav', '我的最愛', 'heart', `${favs.length} 項`], ['manual', '手動輸入', 'pencil', '自己填營養數值'],
-    ['supp', '補充品', 'pill', '乳清、肌酸、魚油…'], ['recent', '最近吃過', 'clock', recent.length ? `${recent.length} 項` : '還沒有紀錄']];
+    ['supp', '補充品', 'pill', '乳清、肌酸、魚油…'], ['recent', '最近吃過', 'clock', recent.length ? `${recent.length} 項` : '還沒有紀錄'], ['garmin', '從 Garmin 匯入', 'watch', '照抄 Garmin 的營養總計']];
   const saveManual = e => {
     e.preventDefault(); setErr('');
     if (!m.name.trim()) return setErr('請輸入食物名稱');
@@ -634,7 +653,7 @@ function LogFoodModal({ open, onClose, onAdd, prefs, savePrefs, isToday }) {
       {view === 'home' && (
         <div className="grid grid-cols-2 gap-3">
           {tiles.map(([k, l, ic, sub], i) => (
-            <button key={k} onClick={() => go(k)} className={`rounded-2xl bg-bg border border-line p-5 flex flex-col items-center justify-center gap-2 text-center hover:border-acc/60 min-h-[132px] ${i === tiles.length - 1 ? 'col-span-2 min-h-[88px] flex-row gap-3' : ''}`}>
+            <button key={k} onClick={() => go(k)} className={`rounded-2xl bg-bg border border-line p-5 flex flex-col items-center justify-center gap-2 text-center hover:border-acc/60 min-h-[132px] ${tiles.length % 2 && i === tiles.length - 1 ? 'col-span-2 min-h-[88px] flex-row gap-3' : ''}`}>
               <Icon n={ic} size={30} className={k === 'fav' ? 'text-[#e5484d]' : 'text-acct'} fill={k === 'fav' ? 'currentColor' : 'none'} />
               <span><b className="block text-base">{l}</b><span className="block text-xs text-mute mt-0.5">{sub}</span></span>
             </button>))}
@@ -681,6 +700,28 @@ function LogFoodModal({ open, onClose, onAdd, prefs, savePrefs, isToday }) {
           </div>
         </div>
         <button onClick={() => { onAdd(pick, qty, meal); onClose(); }} className="mt-4 w-full h-12 rounded-2xl bg-acc text-onacc font-bold hover:brightness-110">加入{MEALS.find(x => x.k === meal).l}</button>
+      </>)}
+      {view === 'garmin' && (<>
+        {back}
+        <form onSubmit={saveGarmin} className="grid gap-3">
+          <p className="text-sm text-mute">打開 Garmin Connect →「營養」，把那一餐（或全日）的熱量與三大營養素照抄過來。重新匯入同一餐會覆蓋舊數字，不會重複計算。</p>
+          <div className="grid grid-cols-5 p-1 rounded-xl bg-bg border border-line">
+            {[...MEALS, { k: 'day', l: '全日' }].map(x => {
+              const has = garminItems.some(y => y.meal === x.k);
+              return <button key={x.k} type="button" onClick={() => pickG(x.k)} className={`relative h-9 rounded-lg text-sm font-semibold ${g.meal === x.k ? 'bg-acc text-onacc' : 'text-mute hover:text-ink'}`}>{x.l}{has && <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-current" aria-label="已匯入" />}</button>;
+            })}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[['kcal', '熱量 Cal'], ['protein', '蛋白質 g'], ['fat', '脂肪 g'], ['carbs', '碳水 g']].map(([k, l]) => (
+              <label key={k} className="text-xs text-mute">{l}<input className={inp} type="number" inputMode="decimal" min="0" step="0.1" value={g[k]} onChange={e => setG({ ...g, [k]: e.target.value })} /></label>))}
+          </div>
+          {g.kcal === '' && macroKcal(g) > 0 && <p className="text-xs text-mute">沒填熱量時，會用三大營養素換算：約 {macroKcal(g)} kcal</p>}
+          {g.meal === 'day' && garminItems.some(x => x.meal !== 'day') && <p className="text-xs text-[#c2410c]">匯入全日總計會取代今天已匯入的各餐 Garmin 數字。</p>}
+          {g.meal !== 'day' && garminItems.some(x => x.meal === 'day') && <p className="text-xs text-[#c2410c]">匯入單餐會取代今天的 Garmin 全日總計。</p>}
+          <p className="text-xs text-mute">同一餐如果已經在本站另外記過，記得刪掉那筆，避免重複。</p>
+          {err && <p role="alert" className="text-sm font-semibold text-[#e5484d]">{err}</p>}
+          <button className="h-12 rounded-2xl bg-acc text-onacc font-bold hover:brightness-110">{garminItems.some(x => x.meal === g.meal) ? '更新' : '匯入'}{g.meal === 'day' ? '全日總計' : MEALS.find(x => x.k === g.meal).l}</button>
+        </form>
       </>)}
       {view === 'manual' && (<>
         {back}
