@@ -27,7 +27,7 @@ export const CLASS_CATS = [
   { k: 'yoga', l: '瑜珈伸展', met: 2.8, muscles: ['cardio'], d: '柔軟度、平衡與放鬆，適合恢復日或訓練後。', eg: '空中瑜珈、哈達、伸展、陰瑜珈、流動瑜珈' },
   { k: 'spin', l: '飛輪', met: 7, muscles: ['cardio', 'legs'], d: '室內單車，依音樂節奏爬坡與衝刺。', eg: '超級飛輪車、K 歌飛輪、POLAR 智能飛輪' },
   { k: 'mma', l: '格鬥技', met: 7.5, muscles: ['cardio', 'core'], d: '拳擊、踢擊、柔術與綜合體能，需自備護具。', eg: '基礎拳擊、基礎踢擊、基礎柔術、綜合體能訓練' },
-  { k: 'kb', l: '壺鈴', met: 6, muscles: ['legs', 'core'], d: '壺鈴擺盪、推舉等全身爆發與肌耐力。', eg: '壺鈴基礎、壺鈴進階、雕塑壺鈴' },
+  { k: 'kb', l: '壺鈴', met: 6, muscles: ['kettlebell', 'legs', 'core'], d: '壺鈴擺盪、推舉等全身爆發與肌耐力。', eg: '壺鈴基礎、壺鈴進階、雕塑壺鈴' },
 ];
 
 /* 個別課程的肌群（覆蓋分類預設） */

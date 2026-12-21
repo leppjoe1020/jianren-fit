@@ -83,6 +83,15 @@ const MUSCLE = {
   glutes: J => circ([J.hip[0] - J.n[0] * 6 + J.u[0] * 2, J.hip[1] - J.n[1] * 6 + J.u[1] * 2], 8, 'hlf'),
 };
 
+/* 壺鈴：H = 握把位置、C = 鐘體中心 */
+const kbSvg = (H, C, r = 8.5) => ln(H, C, 'gl', 3) + circ(C, r, 'kbb') + `<circle cx="${fx(H[0])}" cy="${fx(H[1])}" r="4.2" class="kbh" stroke-width="2.6"/>`;
+function kbAt(J, g) {
+  const H = J.hand, r = g.r || 8.5;
+  if (g.mode === 'drop') return kbSvg(H, [H[0] + (g.ox || 0), H[1] + (g.oy != null ? g.oy : r + 3)], r);
+  const dx = H[0] - J.elb[0], dy = H[1] - J.elb[1], l = Math.hypot(dx, dy) || 1;   // 沿前臂延伸（擺盪時鐘體與手臂成一直線）
+  return kbSvg(H, [H[0] + dx / l * (r + 4), H[1] + dy / l * (r + 4)], r);
+}
+
 function gearSvg(ex, J, front) {
   return (ex.gear || []).filter(g => !!g.back !== front).map(g => {
     const P = J[g.at];
@@ -94,6 +103,7 @@ function gearSvg(ex, J, front) {
       case 'pad': { const C = segPoint(J[g.seg[0]], J[g.seg[1]], g.f, g.o); return (g.lever ? ln(J[g.seg[0]], C, 'gl', 4) : '') + circ(C, g.r || 7, 'pad'); }
       case 'line': return ln(P, g.to, 'gl', g.w || 4);
       case 'cable': return ln(P, g.to, 'cab', 1.6);
+      case 'kb': return kbAt(J, g);
       case 'grip': return ln([P[0], P[1] - 8], [P[0], P[1] + 8], 'gl', 5);
       case 'sled': { const td = g.td, pp = g.pp, C = [J.ank[0] + td[0] * 6, J.ank[1] + td[1] * 6];
         return ln([C[0] + pp[0] * 9, C[1] + pp[1] * 9], [C[0] - pp[0] * 20, C[1] - pp[1] * 20], 'sled', 6); }
@@ -108,7 +118,8 @@ function drawSide(ex, p, I) {
   const leg1 = pline([J.hip, J.knee, J.ank, J.toe], ex.swap ? 'bd' : 'b', W);
   const leg2 = J.knee2 ? pline([J.hip, J.knee2, J.ank2, J.toe2], ex.swap ? 'b' : 'bd', W) : '';
   s += ex.swap ? leg1 : leg2;
-  if (ex.arm2Fix) { const [E2, H2] = ik(J.sh, ex.arm2Fix, SEG.ua, SEG.fa, 'right'); s += pline([J.sh, E2, H2], 'bd', 6); }
+  const a2 = p.a2x != null ? [p.a2x, p.a2y] : ex.arm2Fix;
+  if (a2) { const [E2, H2] = ik(J.sh, a2, SEG.ua, SEG.fa, ex.arm2Pref || 'right'); s += pline([J.sh, E2, H2], 'bd', 6); }
   const neck = [J.head[0] - J.u[0] * 9, J.head[1] - J.u[1] * 9];
   s += ln(J.hip, J.sh, 'b', 9) + ln(J.sh, neck, 'b', 5);
   s += ex.swap ? leg2 : leg1;
@@ -155,7 +166,9 @@ function drawFront(ex, p, I) {
     const E = [S[0] + sg * Math.sin(A * D2R) * 30 * ls, S[1] + Math.cos(A * D2R) * 30 * ls];
     return [S, E, [E[0] + sg * Math.sin(F * D2R) * 28 * ls, E[1] + Math.cos(F * D2R) * 28 * ls]];
   };
-  const R = arm(SR, 1, p.aR ?? p.A, p.fR ?? p.F), L = arm(SL, -1, p.aL ?? p.A, p.fL ?? p.F), hR = R[2], hL = L[2];
+  const tgt = (S, x, y, pref) => { const [E, H] = ik(S, [x, y], 30 * ls, 28 * ls, pref); return [S, E, H]; };   // 指定手的位置（IK）
+  const R = p.tRx != null ? tgt(SR, p.tRx, p.tRy, ex.elbR || 'right') : arm(SR, 1, p.aR ?? p.A, p.fR ?? p.F);
+  const L = p.tLx != null ? tgt(SL, p.tLx, p.tLy, ex.elbL || 'left') : arm(SL, -1, p.aL ?? p.A, p.fL ?? p.F), hR = R[2], hL = L[2];
   let s = '';
   if (ex.guide) s += `<line x1="22" y1="${sy}" x2="218" y2="${sy}" class="guide"/><text x="218" y="${sy + 16}" text-anchor="end" class="lbl">肩高</text>`;
   const gear = front => (ex.gear || []).filter(g => !!g.back !== front).map(g => {
@@ -173,10 +186,16 @@ function drawFront(ex, p, I) {
   else s += pline([[110, hy], [108, 132], [106, 164], [98, 165]], 'b', 6.5) + pline([[130, hy], [132, 132], [134, 164], [142, 165]], 'b', 6.5);
   s += `<polygon points="${SL.join(',')} 108,${hy} 132,${hy} ${SR.join(',')}" class="tf" stroke-width="5"/>`;
   s += ln([120, hd + 9], [120, sy - 6], 'b', 6) + ln([120, sy - 8], SL, 'b', 5) + ln([120, sy - 8], SR, 'b', 5);
-  s += pline(R, 'b', 6) + pline(L, 'b', 6);
-  s += circ([120, hd], 11, 'hd');
+  let kb = '';
+  if (ex.kb === 'R') kb = kbSvg(hR, [hR[0] + (p.kbx || 0), hR[1] + (p.kby != null ? p.kby : 11)]);
+  if (ex.kb === 'both') { const M = [(hL[0] + hR[0]) / 2, (hL[1] + hR[1]) / 2]; kb = kbSvg(M, [M[0] + (p.kbx || 0), M[1] + (p.kby != null ? p.kby : -11)]); }
+  const arms = pline(R, 'b', 6) + pline(L, 'b', 6);
+  if (p.fh) s += circ([120, hd], 11, 'hd') + arms + kb;   // 手與壺鈴在頭的前方
+  else s += kb + arms + circ([120, hd], 11, 'hd');
   const hl = { delts: () => circ([SL[0] - 3, sy + 1], 7.5, 'hlf') + circ([SR[0] + 3, sy + 1], 7.5, 'hlf'), deltR: () => circ([SR[0] + 3, sy + 1], 7.5, 'hlf'),
     lats: () => ln([100, sy + 10], [111, hy - 8], 'hl', 7) + ln([140, sy + 10], [129, hy - 8], 'hl', 7),
+    coreF: () => `<ellipse cx="120" cy="${fx((sy + hy) / 2 + 8)}" rx="9" ry="15" class="hlf" opacity=".8"/>`,
+    forearmR: () => band(R[1], R[2], .1, .7, 0, 5.5),
     traps: () => ln([120, sy - 8], [102, sy - 2], 'hl', 5) + ln([120, sy - 8], [138, sy - 2], 'hl', 5) };
   s += `<g class="hlg" opacity="${(0.3 + 0.7 * I).toFixed(2)}">${(ex.muscles || []).map(m => hl[m] ? hl[m]() : '').join('')}</g>`;
   s += gear(true);
@@ -191,7 +210,8 @@ export function drawScene(ex, k, I, u) {
   if (ex.view === 'top') return (ex.props || '') + drawTop(ex, p, I) + '<text x="12" y="20" class="lbl">俯視圖</text>';
   const ground = ex.noGround ? '' : '<line x1="8" y1="168" x2="232" y2="168" class="gr"/>';
   if (ex.view === 'front') return ground + (ex.props || '') + drawFront(ex, p, I) + '<text x="12" y="20" class="lbl">正面視角</text>';
-  return ground + (ex.props || '') + drawSide(ex, p, I);
+  const body = (ex.props || '') + drawSide(ex, p, I);
+  return ground + (ex.zoom ? `<g transform="translate(120 168) scale(${ex.zoom}) translate(-120 -168)">${body}</g>` : body);   // zoom：過頭動作縮小以免超出畫面
 }
 
 /* 依節奏建立動畫時間軸：tempo = [離心, 底部停頓, 向心, 頂峰停頓]（秒） */

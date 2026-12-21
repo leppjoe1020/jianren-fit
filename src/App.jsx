@@ -1291,6 +1291,9 @@ function Overview({ gender, schedule, setSchedule, isTemplate, go }) {
   const setNote = (d, v) => setSchedule(s => ({ ...s, notes: { ...s.notes, [d]: v } }));
   const warns = [];
   DAYK.forEach((d, i) => { const nx = DAYK[(i + 1) % 7], both = (schedule.days[d] || []).filter(k => BIG.includes(k) && (schedule.days[nx] || []).includes(k)); if (both.length) warns.push(`${DAYL[i]} → ${DAYL[(i + 1) % 7]}：${both.map(k => GMAP[k].l).join('、')} 連續兩天訓練，建議間隔 48 小時。`); });
+  // 壺鈴（髖部爆發）與下肢大重量日排在連續兩天：後側鏈恢復不足
+  DAYK.forEach((d, i) => { const nx = DAYK[(i + 1) % 7], A = schedule.days[d] || [], B = schedule.days[nx] || [];
+    if ((A.includes('legs') && B.includes('kettlebell')) || (A.includes('kettlebell') && B.includes('legs'))) warns.push(`${DAYL[i]} → ${DAYL[(i + 1) % 7]}：腿部大重量日與壺鈴（擺盪、上搏都靠臀腿後側爆發）連續兩天，建議錯開，或把壺鈴那天改成輕重量技術日（光環繞頭、土耳其起立）。`); });
   const freq = GROUPS.map(g => ({ ...g, c: DAYK.filter(d => (schedule.days[d] || []).includes(g.k)).length }));
   const vmax = 20;
   return (
@@ -1411,6 +1414,7 @@ const DOCS = [
 │  ├─ #core       腹部與核心      ✅
 │  ├─ #biceps     二頭肌          ✅
 │  ├─ #triceps    三頭肌          ✅
+│  ├─ #kettlebell 壺鈴訓練（全身協調與爆發）✅
 │  ├─ #cardio     有氧與恢復      ✅
 │  └─ #docs       開發文件（僅開發者模式可見）
 ├─ ExerciseCard：動畫｜處方（休息時間＝倒數計時器）｜要領｜教練提醒｜負重紀錄
@@ -1421,6 +1425,9 @@ const DOCS = [
   1. 網址加上 ?dev=1 或 #dev
   2. 以 dev@jianren.fit 登入（DEV_EMAILS 可增減）
   3. 頁尾「v1.0」3 秒內連點 5 下（再點 5 下關閉）`],
+  ['動作庫統計（自動計算）', `動作總數：${Object.keys(EX).length} 個（src/data.js 的 EX）
+${Object.entries(PAGES).map(([k, P]) => `  ${(P.title + '　　　　').slice(0, 6)} #${k.padEnd(11)} ${String(P.order.m.length).padStart(2)} 個動作`).join('\n')}
+每個動作：SVG 關節動畫＋男女版處方（組數／次數／休息／RPE／節奏）＋4 步驟要領＋教練提醒＋組間計時器＋負重紀錄`],
   ['專案檔案結構（Vite + React + Tailwind）', `src/
   main.jsx  App.jsx
   services/api.local.js      // 目前預覽：LocalStorage 模擬
@@ -1446,7 +1453,7 @@ const DOCS = [
 
 users/{uid}/checkins/{YYYY-MM-DD}  // 以日期當文件 ID：一天一筆、可覆寫
   date: "2026-12-10"
-  muscles: ["chest","triceps"]     // chest|back|legs|shoulders|biceps|triceps|core|cardio
+  muscles: ["chest","triceps"]     // chest|back|legs|shoulders|biceps|triceps|core|kettlebell|cardio|classes
   note: "臥推 80kg 突破、狀態極佳"
   createdAt, updatedAt: Timestamp
 
@@ -1515,7 +1522,7 @@ function Docs() {
 }
 
 /* ---------------- App ---------------- */
-const TABS = [['overview', '總覽與週課表'], ['food', '食物分析'], ['chest', '胸部'], ['back', '背部'], ['legs', '腿部'], ['shoulders', '肩部'], ['core', '腹部核心'], ['biceps', '二頭肌'], ['triceps', '三頭肌'], ['cardio', '有氧與恢復'], ['classes', '團課']];
+const TABS = [['overview', '總覽與週課表'], ['food', '食物分析'], ['chest', '胸部'], ['back', '背部'], ['legs', '腿部'], ['shoulders', '肩部'], ['core', '腹部核心'], ['biceps', '二頭肌'], ['triceps', '三頭肌'], ['kettlebell', '壺鈴'], ['cardio', '有氧與恢復'], ['classes', '團課']];
 const READY = TABS.map(t => t[0]);
 const readHash = () => { const h = (location.hash || '').slice(1); return h === 'docs' || h === 'dev' ? 'docs' : TABS.some(t => t[0] === h) ? h : 'overview'; };
 

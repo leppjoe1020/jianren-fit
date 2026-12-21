@@ -47,6 +47,7 @@ input[type=number] { -moz-appearance: textfield; } input::-webkit-outer-spin-but
 .fig .plate { fill: var(--f-plate); stroke: var(--f-steel); stroke-width: 3; } .fig .hub { fill: var(--f-steel); }
 .fig .gl { stroke: var(--f-gear); stroke-linecap: round; } .fig .cab { stroke: var(--f-steel); stroke-dasharray: 3 3; fill: none; }
 .fig .pad { fill: var(--f-pad); stroke: var(--f-steel); stroke-width: 2; } .fig .sled { stroke: var(--f-steel); stroke-linecap: round; }
+.fig .kbh { stroke: var(--f-steel); fill: none; } .fig .kbb { fill: var(--f-steel); }
 .fig .guide { stroke: rgb(var(--acc)); stroke-opacity: .55; stroke-width: 1.5; stroke-dasharray: 4 4; }
 .fig .lbl { fill: var(--f-lbl); font: 600 10px "Noto Sans TC", sans-serif; }
 @keyframes flash { 0%, 100% { background: rgb(var(--acc)); color: rgb(var(--onacc)); } 50% { background: rgb(var(--panel2)); color: rgb(var(--ink)); } }
