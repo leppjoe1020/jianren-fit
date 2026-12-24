@@ -61,7 +61,7 @@ export function simulate(profile, { days = 182, start = '2026-01-05', seed = 1 }
     const base = M.load === 'bw' ? 1 : M.load === 'kb' ? M.s[g === 'f' ? 1 : 0] * 1.75 : M.s[g === 'f' ? 1 : 0] * bw * 1.7;
     return base * profile.str * indiv[id] * (1 + boost) * (1 - Math.min(.12, f * .008)) * (1 - decl);
   };
-  const maxReps = (id, kg, setNo, noise) => { const M = META[id], c = cap1(id) * (1 + noise) * (1 - .025 * setNo); if (M.load === 'bw' || !(kg > 0)) { const R = parseReps(EX[id].rx[g].reps), full = (R.open ? 14 : R.hi) * .95 * c * (kg > 0 ? Math.max(.3, 1 - kg / bw * 2) : 1); return Math.max(0, Math.round(full)); } return Math.max(0, repsAt(c, kg)); };
+  const maxReps = (id, kg, setNo, noise) => { const M = META[id], c = cap1(id) * (1 + noise) * (1 - .025 * setNo); if (M.load === 'bw' || !(kg > 0)) { const R = parseReps(EX[id].rx[g].reps), full = (R.open ? 14 : R.hi) * .95 * c * (kg > 0 ? Math.max(.3, 1 - kg / bw * 2) : 1); return Math.max(0, Math.round(full)); } return Math.max(0, repsAt(effKg(id, c, bw), effKg(id, kg, bw))); };
   for (let i = 0; i < days; i++) {
     const today = addDays(start, i), away = (profile.gaps || []).some(([a, b]) => i >= a && i < b);
     const low = profile.lowEnergy && r() < profile.lowEnergy, day = { energy: low ? 'low' : 'ok', minutes: prefs.minutes };
@@ -82,7 +82,7 @@ export function simulate(profile, { days = 182, start = '2026-01-05', seed = 1 }
         const M = META[it.id]; if (M.warm) continue;
         let kg = it.kg || 0; const rl = [], R = parseReps(EX[it.id].rx[g].reps); let lastMax = 0;
         if (it.change === 'start' && kg > 0) for (let t = 0; t < 3; t++) { const mr = maxReps(it.id, kg, 0, noise); const st = stepper(M, []); if (mr >= it.reps + 6) kg = st.up(kg); else if (mr < it.reps) kg = st.below(kg); else break; }
-        it.trueMax = maxReps(it.id, kg, 0, 0); it.fit = kg > 0 && M.load !== 'bw' && !p.deload && !low && it.change !== 'return' ? kg * (1 + (it.reps + it.rir) / 30) / cap1(it.id) : null;   // 處方強度 ÷ 真實能力
+        it.trueMax = maxReps(it.id, kg, 0, 0); it.fit = kg > 0 && M.load !== 'bw' && !p.deload && !low && it.change !== 'return' ? effKg(it.id, kg, bw) * (1 + (it.reps + it.rir) / 30) / effKg(it.id, cap1(it.id), bw) : null;   // 處方強度 ÷ 真實能力
         for (let s = 0; s < it.sets; s++) { const mr = maxReps(it.id, kg, s, noise), want = profile.style === 'failure' ? mr : Math.min(mr, it.reps + (r() < .25 ? 1 : 0)); rl.push(Math.max(1, want)); lastMax = mr; }
         const rirTrue = Math.max(0, lastMax - rl[rl.length - 1]);
         const e = { date: today, kg, reps: Math.max(...rl) };
@@ -124,7 +124,7 @@ export function audit(sim) {
           if (it.bigStep && rec.did && it.trueMax < 4) push(rec, `${it.name} 級距跳躍沒把握 ${prev[0].kg}→${it.kg}`);
           if (E(it.kg) > recentMax * 1.1001 && !it.bigStep) push(rec, `${it.name} 超過近期最好 ${recentMax}→${it.kg}`);
         }
-        if (rec.did && it.trueMax != null && it.change !== 'start' && it.trueMax < it.lo * .6) { m.tooHeavy++; }
+        if (rec.did && it.trueMax != null && it.change !== 'start' && it.trueMax < Math.min(it.lo, it.reps) * .6) { m.tooHeavy++; }
       }
       if (profile.pain) for (const it of rec.items) if (META[it.id].j.some(j => profile.pain.regions[j])) push(rec, `${it.name} 用到不適部位`);
     }
