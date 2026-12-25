@@ -77,6 +77,10 @@ export const api = {
     LS.set(`fit.${uid}.classlog`, all); return { ...all };
   },
 
+  // 教練偏好：{ minutes, equip, level, days, pain, day:{ date, energy, swaps… } }
+  async getCoach(uid) { return LS.get(`fit.${uid}.coach`, null); },
+  async saveCoach(uid, v) { LS.set(`fit.${uid}.coach`, v); },
+
   async getSchedule(uid) { return LS.get(`fit.${uid}.schedule`, null); },
   async saveSchedule(uid, s) { LS.set(`fit.${uid}.schedule`, { ...s, updatedAt: Date.now() }); },
 };

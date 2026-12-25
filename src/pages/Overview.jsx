@@ -5,9 +5,8 @@ import { DAYK, DAYL, todayIdx } from '../lib/date.js';
 import { GMAP, BIG, fromTemplate } from '../lib/plan.js';
 import { Icon, Chip } from '../components/ui.jsx';
 
-export function Overview({ gender, schedule, setSchedule, isTemplate, go }) {
-  const F = FOCUS[gender], [n, setN] = useState(5), T = TEMPLATES[gender][n], ti = todayIdx();
-  const todayPlan = schedule.days[DAYK[ti]] || [];
+export function Overview({ gender, schedule, setSchedule, isTemplate, planDays }) {
+  const F = FOCUS[gender], [n, setN] = useState(planDays || (gender === 'female' ? 4 : 5)), T = TEMPLATES[gender][n], ti = todayIdx();
   const toggle = (d, k) => setSchedule(s => { const cur = s.days[d] || []; return { ...s, template: null, days: { ...s.days, [d]: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] } }; });
   const setNote = (d, v) => setSchedule(s => ({ ...s, notes: { ...s.notes, [d]: v } }));
   const warns = [];
@@ -19,38 +18,15 @@ export function Overview({ gender, schedule, setSchedule, isTemplate, go }) {
   const vmax = 20;
   return (
     <div className="grid gap-6">
-      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-line bg-panel p-5 sm:p-7 relative overflow-hidden">
-          <p className="font-d text-acct font-bold tracking-wide">WEEKLY OVERVIEW</p>
-          <h1 className="font-d text-4xl sm:text-5xl font-extrabold leading-none mt-1">{F.title}</h1>
-          <ul className="mt-4 grid gap-1.5 text-ink/85">{F.points.map(p => <li key={p} className="flex gap-2"><Icon n="check" size={16} className="text-acct mt-1 shrink-0" />{p}</li>)}</ul>
-          <dl className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {F.stats.map(([a, b]) => <div key={a} className="rounded-xl bg-bg border border-line p-3"><dt className="text-xs text-mute">{a}</dt><dd className="font-d text-2xl font-bold text-acct whitespace-nowrap">{b}</dd></div>)}
-          </dl>
-        </div>
-        <div className="rounded-2xl border border-acc/40 bg-acc/[0.07] p-5 sm:p-7 flex flex-col">
-          <p className="text-sm text-mute">今天 {DAYL[ti]} 的課表</p>
-          <p className="font-d text-3xl sm:text-4xl font-extrabold mt-1">{todayPlan.length ? (schedule.notes[DAYK[ti]] || todayPlan.map(k => GMAP[k].l).join('＋')) : '休息日'}</p>
-          <p className="text-sm text-mute mt-2">{todayPlan.length ? '點下方肌群直接看菜單與動作示範：' : '讓肌肉修復也是訓練的一部分。可以做 20–30 分鐘爬坡走或伸展。'}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {todayPlan.map(k => <button key={k} onClick={() => go(k)} className="h-10 px-4 rounded-full bg-acc text-onacc font-bold flex items-center gap-1.5 hover:brightness-110">{GMAP[k].l}<Icon n="right" size={16} /></button>)}
-          </div>
-          <div className="mt-auto pt-5 text-sm text-mute leading-relaxed">
-            <p><b className="text-ink">RPE</b>：10 = 力竭；9 = 還能做 1 下；8 = 還能做 2 下；7 = 還能做 3 下。</p>
-            <p className="mt-1"><b className="text-ink">雙重漸進</b>：每組都做到次數上限後，下次加重 2.5–5%（下肢 5–10%）；每 4–6 週安排一次組數減 40% 的減量週。</p>
-          </div>
-        </div>
-      </section>
-
       <section className="rounded-2xl border border-line bg-panel p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
             <h2 className="text-2xl font-bold">建議分化：{T.name}</h2>
-            <p className="text-sm text-mute mt-1">依{gender === 'female' ? '女生版（臀腿優先）' : '男生版（上肢優先）'}設計，可一鍵套用到下方排程器再自由調整。</p>
+            <p className="text-sm text-mute mt-1">依{gender === 'female' ? '女生版（臀腿優先）' : '男生版（上肢優先）'}設計，套用後，今日處方就照這個節奏輪流排。</p>
           </div>
           <div className="flex gap-2">
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-bg border border-line">
-              {[4, 5].map(x => <button key={x} onClick={() => setN(x)} className={`h-9 px-4 rounded-lg text-sm font-semibold ${n === x ? 'bg-panel2 text-ink' : 'text-mute'}`}>每週 {x} 練</button>)}
+            <div className="grid grid-cols-4 p-1 rounded-xl bg-bg border border-line">
+              {[2, 3, 4, 5].map(x => <button key={x} onClick={() => setN(x)} aria-pressed={n === x} className={`h-9 px-3 sm:px-4 rounded-lg text-sm font-semibold ${n === x ? 'bg-panel2 text-ink' : 'text-mute'}`}><span className="hidden sm:inline">每週 </span>{x} 練</button>)}
             </div>
             <button onClick={() => setSchedule(fromTemplate(gender, n))} className="h-11 px-4 rounded-xl bg-acc text-onacc font-bold hover:brightness-110">套用</button>
           </div>
@@ -113,6 +89,19 @@ export function Overview({ gender, schedule, setSchedule, isTemplate, go }) {
               <span className="text-right font-d font-bold whitespace-nowrap">{a}–{b} 組</span>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="rounded-2xl border border-line bg-panel p-5 sm:p-7">
+          <h2 className="text-2xl font-bold">{F.title}</h2>
+          <ul className="mt-3 grid gap-1.5 text-ink/85">{F.points.map(p => <li key={p} className="flex gap-2"><Icon n="check" size={16} className="text-acct mt-1 shrink-0" />{p}</li>)}</ul>
+        </div>
+        <div className="rounded-2xl border border-line bg-panel p-5 sm:p-7 text-[15px] leading-relaxed">
+          <h2 className="text-2xl font-bold">看懂處方</h2>
+          <p className="mt-3"><b>留幾下力氣（RPE）</b>：RPE 10 是一下都做不了；9 是還能做 1 下；8 是還能做 2 下；7 是還能做 3 下。</p>
+          <p className="mt-2"><b>什麼時候加重</b>：每組都做到次數上限、而且還有餘力，下次才加一級，一次不超過 10%。加不了這麼小的重量時，先多做幾下。</p>
+          <p className="mt-2"><b>減量週</b>：連續 6 週練得很滿之後，排一週組數減半、重量約九成。</p>
         </div>
       </section>
     </div>

@@ -19,10 +19,10 @@ export function CheckinBar({ user, checkins, schedule, onSave, onOpenCal, onNeed
   const toggle = k => setSel(s => s.includes(k) ? s.filter(x => x !== k) : [...s, k]);
   const submit = () => { if (!user) return onNeedLogin(); if (!sel.length) return; onSave(tk, { muscles: sel, note: note.trim() }); };
   return (
-    <section className="border-b border-line bg-gradient-to-b from-panel to-bg">
-      <div className="mx-auto max-w-6xl px-4 py-5 grid gap-5 md:grid-cols-2 lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,260px)]">
+    <section aria-label="打卡">
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[minmax(0,250px)_minmax(0,1fr)_minmax(0,260px)]">
         <div className="order-1">
-          <p className="text-mute text-sm">今日打卡</p>
+          <p className="text-mute text-sm">本週打卡</p>
           <p className="font-d text-5xl font-extrabold leading-none mt-1">{today.getMonth() + 1}/{today.getDate()}<span className="text-2xl text-mute ml-2">{DAYL[todayIdx()]}</span></p>
           <div className="mt-4 flex items-baseline justify-between text-sm">
             <span>本週已練 <b className="text-acct text-lg">{done}</b> / {goal} 天</span>

@@ -130,6 +130,13 @@ export const api = {
     return this.listClassLog(uid);
   },
 
+  // 教練偏好：users/{uid}/prefs/coach（現有安全規則就能用）
+  async getCoach(uid) {
+    if (isLocal(uid)) return localApi.getCoach('local');
+    const s = await getDoc(doc(db, 'users', uid, 'prefs', 'coach')); return s.exists() ? s.data() : null;
+  },
+  saveCoach: (uid, v) => isLocal(uid) ? localApi.saveCoach('local', v) : setDoc(doc(db, 'users', uid, 'prefs', 'coach'), v),
+
   async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },
   saveSchedule: (uid, s) => isLocal(uid) ? localApi.saveSchedule('local', s) : setDoc(doc(db, 'users', uid, 'schedule', 'current'), { ...s, updatedAt: Date.now() }),
 };
