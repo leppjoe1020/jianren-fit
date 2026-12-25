@@ -8,6 +8,7 @@ import { META, MUSCLES, GROUP_MUSCLES, MAJOR, STRENGTH_GROUPS, NOVICE_ORDER, par
 import { summarize, recentWeeklyAvg, hardWeeks, MKEYS } from './history.js';
 import { progress, warmupSets, sanitize, e1rm, tooHeavyAtFloor } from './progression.js';
 import { addDays, dow } from './time.js';
+import { tidy } from './tidy.js';
 
 export const GROUP_L = { chest: '胸', back: '背', legs: '腿', shoulders: '肩', biceps: '二頭', triceps: '三頭', core: '核心', kettlebell: '壺鈴' };
 /* 每週目標組數（一般訓練者）；新手減半、停練回來六成、再受「不爆量」上限約束 */
@@ -83,7 +84,8 @@ export function candidatesOf(k, env) {
   });
 }
 /* 「換一個」：同肌群、動作模式越像越前面 */
-export function alternatives(exId, input, used = []) {
+export function alternatives(exId, raw, used = []) {
+  const input = tidy(raw);
   const { today, gender, body, logs = {}, prefs = {}, day = {} } = input, g = gender === 'female' ? 'f' : 'm', S = summarize(input);
   const bw = Math.min(200, Math.max(35, +((body && body.weight) || 0) || (g === 'f' ? 55 : 70))), age = +((body && body.age) || 0), M = META[exId];
   const env = { today, g, bw, logs, equip: day.equip || prefs.equip || 'gym', novice: levelOf(S, prefs, { logs, bw, g }) === 'novice', cautious: age > 0 && (age < 18 || age >= 65),
@@ -93,7 +95,8 @@ export function alternatives(exId, input, used = []) {
   return ids.map((id, i) => ({ id, s: (META[id].p === M.p ? 3 : 0) + share(id) * 2 - i * .1 })).sort((a, b) => b.s - a.s).map(x => x.id).slice(0, 5);
 }
 
-export function plan(input) {
+export function plan(raw) {
+  const input = tidy(raw);
   const { today, gender = 'male', body = {}, logs = {}, schedule, prefs = {}, day = {} } = input;
   const g = gender === 'female' ? 'f' : 'm', S = summarize(input);
   const age = +((body && body.age) || 0), cautious = age > 0 && (age < 18 || age >= 65), bw = Math.min(200, Math.max(35, +((body && body.weight) || 0) || (g === 'f' ? 55 : 70)));
@@ -151,7 +154,9 @@ export function plan(input) {
   const info = Object.fromEntries(STRENGTH_GROUPS.map(k => {
     const last = groupLast(S, k), fat = groupFatigue(S, k, extra), ms = GROUP_MUSCLES[k];
     const need = ms.reduce((a, m) => a + Math.max(0, 1 - S.week7[m] / target[m]), 0) / ms.length;
-    return [k, { last, fat, need, ready: fat < NOT_READY && !(day.sore || []).includes(k), left: Math.round(ms.reduce((a, m) => a + Math.max(0, target[m] - S.week7[m]), 0)) }];
+    /* 平常練得少的人突然一週來很多次：近 7 天已經比平常多一大截的部位先停，不讓一週的量暴增 */
+    const full = !returning && ms.length > 0 && ms.every(m => { const avg = recentWeeklyAvg(S, m); return S.week7[m] >= Math.max(target[m] * 1.2, (avg == null ? target[m] : avg) * 1.4 + 2); });
+    return [k, { last, fat, need, full, ready: fat < NOT_READY && !full && !(day.sore || []).includes(k), left: Math.round(ms.reduce((a, m) => a + Math.max(0, target[m] - S.week7[m]), 0)) }];
   }));
   const W = k => (MAJOR.includes(k) ? 1 : k === 'kettlebell' ? .7 : .35);
   const score = a => {
@@ -165,7 +170,7 @@ export function plan(input) {
   let pick = day.focus ? ranked.find(r => r.a.key === day.focus) : null;
   if (!pick) pick = ranked.find(r => r.share >= .5) || (isSched ? ranked.find(r => r.a.groups.some(k => MAJOR.includes(k) && info[k].ready)) : null);   // 連兩天都排課時，練還沒累的部位
   if (!pick && wantTrain) pick = [...ranked].sort((x, y) => y.share - x.share)[0];
-  if (!pick) return restPlan({ t: '課表上的部位都還在恢復，今天休息或輕鬆動一動，效果比較好。', rule: 'recover' });
+  if (!pick) return restPlan(arcs.some(a => a.groups.some(k => info[k].full)) ? { t: '近 7 天的量已經比你平常多不少，今天休息，讓身體跟上來。', rule: 'ramp' } : { t: '課表上的部位都還在恢復，今天休息或輕鬆動一動，效果比較好。', rule: 'recover' });
   const arc = pick.a, tiredG = arc.groups.filter(k => !info[k].ready), keep = day.focus && tiredG.length === arc.groups.length ? arc.groups : arc.groups.filter(k => info[k].ready);
   const groups = [...keep];
 
@@ -178,7 +183,9 @@ export function plan(input) {
   }
   if (!isSched && !rest && A.list.length && !fresh) say(`今天原本沒排重訓，但這週少練了 ${dueBefore - done} 次，先補上最該練的。`, 'neglect');
   else if (isSched && A.list.length && !arc.days.includes(dow(today)) && !fresh && !day.focus) say(`排程今天寫的是「${dayName(schedule, dow(today))}」，依最近的紀錄先換成更該練的部位。`, 'recover');
-  if (tiredG.length && keep !== arc.groups) say(`${join(tiredG.map(k => GROUP_L[k]))}${causeOf(S, tiredG[0], classToday, day)}，今天先跳過。`, tiredG.some(k => classCause(S, k)) || classToday ? 'classes' : 'recover');
+  const fullG = tiredG.filter(k => info[k].full), soreG = tiredG.filter(k => !info[k].full);
+  if (fullG.length && keep !== arc.groups) say(`${join(fullG.map(k => GROUP_L[k]))}近 7 天已經做得比平常多不少，今天先跳過。`, 'ramp');
+  if (soreG.length && keep !== arc.groups) say(`${join(soreG.map(k => GROUP_L[k]))}${causeOf(S, soreG[0], classToday, day)}，今天先跳過。`, soreG.some(k => classCause(S, k)) || classToday ? 'classes' : 'recover');
   if (energy === 'low') say('今天沒力：不加重、每個動作少一組，做完就算贏。', 'energy');
   else if (tiredNotes) say('最近幾次打卡都寫到疲勞或睡不好，今天先不加重。', 'energy');
 
@@ -238,7 +245,7 @@ export function plan(input) {
   picks.sort((a, b) => order(a) - order(b));
   let first = true;
   const items = picks.map(p => {
-    const id = (day.swaps || {})[p.id] || p.id, M = META[id] || META[p.id], prim = Object.entries(M.m).filter(([, c]) => c >= 1).map(([m]) => m);
+    const sw = (day.swaps || {})[p.id], id = sw && META[sw] && !META[sw].cardio && META[sw].at.includes(equip) && !META[sw].j.some(j => blocked.has(j)) ? sw : p.id, M = META[id] || META[p.id], prim = Object.entries(M.m).filter(([, c]) => c >= 1).map(([m]) => m);
     const mg = prim.length ? Math.min(...prim.map(m => S.lastOf[m] ?? 999)) : null;
     const o = progress(id, before(logs[id]), { ...ctx0, deload, tired: tiredNotes || push, easyWhy: push ? `已經連練 ${S.streak} 天` : tiredNotes && energy !== 'low' ? '最近比較累' : undefined, muscleGap: mg == null || mg > 900 ? undefined : mg, sets: p.sets });
     if (rest) o.sets = Math.max(2, Math.min(o.sets, 3));

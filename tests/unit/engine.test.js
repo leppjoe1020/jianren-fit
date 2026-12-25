@@ -77,6 +77,10 @@ describe('今天練什麼', () => {
   it('BODYPUMP 後全身都用到了 → 休息或避開', () => { const p = plan(base({ classLog: { [ago(1)]: { items: [{ id: 1, name: 'BODYPUMP 槓鈴有氧', cat: 'strength', intensity: 'mid', minutes: 50 }] } }, checkins: { [ago(6)]: { muscles: ['chest'] } } })); if (p.kind === 'train') for (const g of ['chest', 'back', 'legs']) expect(p.groups).not.toContain(g); });
   it('只有 30 分鐘 → 塞得下，而且留多關節動作', () => { for (const g of ['male', 'female']) for (const n of [2, 3, 4, 5]) { const p = plan(base({ gender: g, schedule: fromTemplate(g, n), day: { minutes: 30, force: 'train' } })); expect(p.minutesEst).toBeLessThanOrEqual(36); expect(p.items.some(i => i.big)).toBe(true); } });
   it('停練 17 天回來 → 有說明、重量下降', () => { const p = plan(base({ logs: { bench: [sets(17, 60, [8, 8, 8, 8], 2)], pulldown: [sets(17, 50, [10, 10, 10], 2)], squat: [sets(18, 80, [8, 8, 8], 2)] } })); expect(p.returning).toBe(true); expect(p.why.map(w => w.t).join()).toContain('17 天'); for (const i of p.items) if (i.from) expect(i.kg).toBeLessThan(i.from); });
+  it('平常一週只練一次的人，這週突然來四次 → 做很多的部位會停', () => {
+    const one = [4, 5, 6, 7].flatMap(w => [w * 7]), logs = { bench: [], pulldown: [] }; for (const d of one) { logs.bench.push(sets(d, 60, [7, 7, 7], 2)); logs.pulldown.push(sets(d, 50, [9, 9, 9], 2)); }
+    logs.bench.unshift(sets(3, 60, [7, 7, 7, 7], 2)); logs['incline-db'] = [sets(3, 20, [9, 9, 9, 9], 2), sets(5, 20, [9, 9, 9, 9], 2)]; const p = plan(base({ logs, schedule: { days: { mon: ['chest'], tue: ['back'], thu: ['chest'], fri: ['back'] }, notes: {} } }));
+    expect(p.kind === 'rest' || !p.groups.includes('chest')).toBe(true); });
   it('排程沒有腿，10 天以上會自動補', () => {
     const logs = { bench: [3, 7, 10, 14].map(d => sets(d, 60, [7, 7, 7], 2)), 'barbell-curl': [3, 7, 10, 14].map(d => sets(d, 25, [9, 9], 2)) };
     const p = plan(base({ logs, schedule: { days: { mon: ['chest'], thu: ['chest', 'biceps'] }, notes: {} } })); expect(p.groups).toContain('legs'); expect(p.why.map(w => w.t).join()).toMatch(/腿/);

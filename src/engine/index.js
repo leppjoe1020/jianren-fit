@@ -2,6 +2,7 @@
 import { plan } from './planner.js';
 import { META } from './meta.js';
 import { addDays } from './time.js';
+import { tidy } from './tidy.js';
 import { RULES, SOURCES, LEVELS } from './rules.js';
 export { RULES, SOURCES, LEVELS, META, plan };
 export { progress, sanitize, warmupSets } from './progression.js';
@@ -9,8 +10,8 @@ export { summarize } from './history.js';
 export { MUSCLES } from './meta.js';
 
 /* 今天的處方＋下一次大概練什麼 */
-export function coach(input) {
-  const p = plan(input);
+export function coach(raw) {
+  const input = tidy(raw), p = plan(input);
   return { ...p, next: p.kind === 'train' || p.kind === 'rest' ? peek(input, p) : null, tips: foodTips(input) };
 }
 /* 假設今天照做，往後推最近一次重訓 */
