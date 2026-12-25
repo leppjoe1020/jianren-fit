@@ -44,6 +44,7 @@ describe('漸進：幾公斤、幾下', () => {
     expect(progress('bench', [e(3, 6, 8), e(6, 60, 7), e(10, 60, 7)], ctx()).kg).toBeGreaterThanOrEqual(57.5);
     expect(sanitize([e(3, 40, 12)], META.lateral, 72).valid).toHaveLength(0);          // 側平舉 4 打成 40，第一筆也擋得住
   });
+  it('槓鈴記成 0 kg＝沒填重量 → 給參考值並提醒，不會出現無限大', () => { const p = progress('bench', [e(3, 0, 14), e(7, 0, 14)], ctx()); expect(p.change).toBe('start'); expect(p.kg).toBeGreaterThan(0); expect(p.notes.join()).toContain('沒有填重量'); expect(progress('bench', [e(3, 0, 8), e(7, 60, 7)], ctx()).kg).toBe(60); });
   it('輕啞鈴下一級跳太多 → 先加次數', () => { const p = progress('lateral', [sets(3, 5, [15, 15, 15, 15], 2)], ctx()); expect(p.kg).toBe(5); expect(p.change).toBe('reps'); expect(p.reps).toBeGreaterThan(15); expect(p.reason).toContain('6 kg'); });
   it('空槓還是太重 → 建議換動作，不會叫人「改用 20 kg」', () => { const p = progress('rdl', [sets(3, 20, [3, 3], 0)], ctx({ g: 'f', bw: 46 })); expect(p.change).toBe('swap'); });
   it('像在測最大重量（100×2）→ 回到訓練區間', () => { const p = progress('bench', [e(3, 100, 2)], ctx()); expect(p.kg).toBeLessThan(95); expect(p.kg).toBeGreaterThanOrEqual(70); });

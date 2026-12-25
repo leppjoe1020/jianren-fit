@@ -45,7 +45,8 @@ function clean(raw, M, bw) {
   const list = (raw || []).map(normEntry).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
   const cap = M.load === 'kb' ? 60 : M.load === 'bw' ? bw * 1.2 : Math.max(M.s[0], M.s[1] * 1.25) * bw * 7;   // 參考重量的 7 倍：比該體重的頂尖選手還重，一定是打錯
   const bad = new Set();
-  list.forEach(e => { if (e.kg > cap) bad.add(e); });
+  const needKg = M.load !== 'bw' && !M.bwOk;                      // 槓鈴、機械、滑輪記成 0 kg＝沒填重量，沒辦法拿來算
+  list.forEach(e => { if (e.kg > cap || (needKg && e.kg === 0)) bad.add(e); });
   list.forEach((e, i) => {
     if (bad.has(e)) return;
     const near = list.filter((x, j) => j !== i && !bad.has(x) && Math.abs(diffDays(e.date, x.date)) <= 120).slice(0, 8).map(x => x.kg).sort((a, b) => a - b);
@@ -79,7 +80,7 @@ export function progress(exId, raw, ctx) {
   const { valid, typos } = sanitize(raw, M, bw), st = stepper(M, valid), rirT = targetRir(exId, ctx.g, ctx);
   const sets0 = Math.max(1, ctx.sets || rx.sets || 3), out = { id: exId, lo: R.lo, hi: R.hi, side: R.side, sets: sets0, rir: rirT, change: 'hold', rule: 'addReps', notes: [], last: valid[0] || null };
   const fewer = f => Math.max(Math.min(2, sets0), Math.round(sets0 * f));
-  if (typos.length && (!valid.length || typos[0].date >= valid[0].date)) out.notes.push(`${md(typos[0].date)} 記的 ${typos[0].kg} kg 看起來像打錯，這次先不採用；可以在動作頁刪掉重記。`);
+  if (typos.length && (!valid.length || typos[0].date >= valid[0].date)) out.notes.push(typos[0].kg === 0 ? `${md(typos[0].date)} 沒有填重量（0 kg），沒辦法拿來算；這次請把重量記下來。` : `${md(typos[0].date)} 記的 ${typos[0].kg} kg 看起來像打錯，這次先不採用；可以在動作頁刪掉重記。`);
   /* 這個重量和前一級差超過 10% 的話（輕啞鈴、機械前幾片），剛換上來次數一定會掉，下限跟著放寬，免得一直來回 */
   const E = k => effKg(exId, k, bw), pct = (a, b) => E(a) / E(b) - 1;
   const loAt = k => { const b = st.below(k); if (!(k > 0) || b >= k) return R.lo; const d = pct(k, b); return d > .25 ? Math.max(4, Math.round(R.lo * .6)) : d > MAX_JUMP + eps ? Math.max(4, Math.round(R.lo * .8)) : R.lo; };
