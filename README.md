@@ -49,6 +49,7 @@
 npm test            # 單元測試＋32 位虛擬使用者各練 26 週
 npm run sim         # 印出每位虛擬使用者的結果（npm run sim -- 182 6 -v：跑 6 組亂數）
 npm run test:e2e    # 瀏覽器走查（需要 Chrome；用本機資料層，不碰 Firebase）
+npm run test:compat # 舊資料相容：用 Firebase 替身檢查現有使用者的資料不會少、不會變（不連正式資料庫）
 ```
 
 `npm run build` 會先跑單元測試，沒過就不會打包，所以 Vercel 不會把壞掉的版本發布出去。

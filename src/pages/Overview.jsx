@@ -5,7 +5,7 @@ import { DAYK, DAYL, todayIdx } from '../lib/date.js';
 import { GMAP, BIG, fromTemplate } from '../lib/plan.js';
 import { Icon, Chip } from '../components/ui.jsx';
 
-export function Overview({ gender, schedule, setSchedule, isTemplate, planDays }) {
+export function Overview({ gender, schedule, setSchedule, isTemplate, planDays, suggestDays }) {
   const F = FOCUS[gender], [n, setN] = useState(planDays || (gender === 'female' ? 4 : 5)), T = TEMPLATES[gender][n], ti = todayIdx();
   const toggle = (d, k) => setSchedule(s => { const cur = s.days[d] || []; return { ...s, template: null, days: { ...s.days, [d]: cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k] } }; });
   const setNote = (d, v) => setSchedule(s => ({ ...s, notes: { ...s.notes, [d]: v } }));
@@ -31,6 +31,8 @@ export function Overview({ gender, schedule, setSchedule, isTemplate, planDays }
             <button onClick={() => setSchedule(fromTemplate(gender, n))} className="h-11 px-4 rounded-xl bg-acc text-onacc font-bold hover:brightness-110">套用</button>
           </div>
         </div>
+        {isTemplate && suggestDays > 0 && planDays > 0 && suggestDays !== planDays && (
+          <p className="mb-4 rounded-xl border border-acc/40 bg-acc/[0.07] px-4 py-3 text-[15px] leading-relaxed">你最近大約一週練 {suggestDays} 天，{suggestDays} 練的排法會讓每個部位更平均。<button onClick={() => setSchedule(fromTemplate(gender, suggestDays))} className="ml-1 font-semibold text-acct underline underline-offset-2">改成 {suggestDays} 練</button></p>)}
         <ol className="grid gap-2 sm:grid-cols-7">
           {T.days.map((ks, i) => (
             <li key={i} className={`rounded-xl border p-3 ${ks.length && !ks.every(k => k === 'cardio') ? 'border-line bg-bg' : 'border-dashed border-line'} ${i === ti ? 'ring-1 ring-acc/60' : ''}`}>

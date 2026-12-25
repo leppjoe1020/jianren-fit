@@ -12,7 +12,8 @@
     "test:unit": "vitest run tests/unit",
     "sim": "node tests/sim/report.mjs",
     "test:e2e": "VITE_DATA_SOURCE=local vite build && node tests/e2e/run.mjs",
-    "prebuild": "vitest run tests/unit"
+    "prebuild": "vitest run tests/unit",
+    "test:compat": "VITE_DATA_SOURCE=firebase OUT_DIR=/tmp/jianren-fake vite build -c tests/e2e/fake/vite.config.js && OUT_DIR=/tmp/jianren-fake node tests/e2e/firebase-compat.mjs"
   },
   "dependencies": {
     "firebase": "^11.10.0",

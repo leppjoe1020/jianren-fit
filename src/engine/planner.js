@@ -52,8 +52,8 @@ export function archetypes(schedule) {
   days.forEach((gs, i) => {
     const s = gs.filter(x => STRENGTH_GROUPS.includes(x)); if (!s.length) return;
     const key = [...s].sort().join('+');
-    if (!map.has(key)) map.set(key, { key, groups: s, days: [], name: ((schedule.notes || {})[K[i]] || '').trim() });
-    map.get(key).days.push(i);
+    if (!map.has(key)) map.set(key, { key, groups: s, days: [], name: '', names: {} });
+    const a = map.get(key); a.days.push(i); a.names[i] = ((schedule.notes || {})[K[i]] || '').trim(); a.name = a.name || a.names[i];
   });
   return { list: [...map.values()], strengthDays: days.map(gs => gs.some(x => STRENGTH_GROUPS.includes(x))), cardioDays: days.map(gs => gs.length > 0 && !gs.some(x => STRENGTH_GROUPS.includes(x))) };
 }
@@ -253,7 +253,7 @@ export function plan(input) {
   if (cautious) notes.push(age < 18 ? '未滿 18 歲：重量從輕、次數不做到力竭，最好有教練或大人在旁。' : '65 歲以上：重量從輕、每組多留幾下；有慢性病請先問過醫師。');
   if (blocked.size) notes.push('已避開你標記不適的部位；練的過程只要會痛就停。');
   const total = Math.round(warm + items.reduce((a, i) => a + exerciseMinutes(i.id, i.sets, g), 0) - items.filter(i => i.pair === 'A' || i.pair === 'C').length * 3);
-  return { ...base, kind: 'train', title: (keep.length === arc.groups.length && !catchup.length && arc.name) || groups.map(k => GROUP_L[k]).join('＋'), focus: arc.key, groups, items, minutesEst: total, deload, returning, target, info, over: rest ? rest.t : null, hardWeeks: hw };
+  return { ...base, kind: 'train', title: (keep.length === arc.groups.length && !catchup.length && ((arc.names || {})[dow(today)] || arc.name)) || groups.map(k => GROUP_L[k]).join('＋'), focus: arc.key, groups, items, minutesEst: total, deload, returning, target, info, over: rest ? rest.t : null, hardWeeks: hw };
 
   function before(list) { return beforeDay(list, today); }
   function pairUp(list) {     // 超級組：不同肌群的小動作兩兩交替

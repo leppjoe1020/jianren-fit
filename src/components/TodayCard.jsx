@@ -21,6 +21,15 @@ const seg = (val, opts, on, label) => (
 
 export function safeCoach(input) { try { return runCoach(input); } catch (e) { console.warn('coach', e); return null; } }
 
+/* 紀錄還沒讀完或讀失敗時：不拿空白資料開處方 */
+export function TodayWait({ failed, onRetry }) {
+  return (
+    <section className="rounded-2xl border border-line bg-panel p-5 sm:p-7 min-h-[320px]" aria-label="今日處方" aria-busy={!failed}>
+      {failed ? (<><h1 className="font-d text-3xl font-extrabold">紀錄沒讀到</h1><p className="mt-2 text-[15px] leading-relaxed">可能是網路不穩。沒有你的紀錄就沒辦法算重量，所以先不開處方；你的資料還在，沒有被改動。</p><button onClick={onRetry} className="mt-4 h-11 px-4 rounded-xl bg-acc text-onacc font-bold">再讀一次</button></>)
+        : (<><p className="text-sm text-mute">正在讀取你的紀錄…</p><div className="mt-3 h-11 w-48 rounded-xl bg-panel2" /><div className="mt-6 grid gap-3">{[1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl bg-panel2/70" />)}</div></>)}
+    </section>);
+}
+
 export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog, onDelLog, onFinish, onNeedLogin, go, onDays, planDays, classTips = [] }) {
   const today = input.today, p = useMemo(() => safeCoach(input), [input]);
   const [openId, setOpenId] = useState(null), [swapFor, setSwapFor] = useState(null), [why, setWhy] = useState(false), [pain, setPain] = useState(false), [more, setMore] = useState(false);

@@ -54,7 +54,7 @@ const listCheckins = async uid => Object.fromEntries((await getDocs(collection(d
 export const api = {
   mode: 'firebase',
   guestEnabled: import.meta.env.VITE_ALLOW_GUEST === 'true',   // 需先在 Firebase 啟用「匿名」登入
-  current: () => new Promise(res => { const off = onAuthStateChanged(auth, async u => { off(); res(u ? await profile(u) : null); }); }),
+  current: () => new Promise((res, rej) => { const off = onAuthStateChanged(auth, async u => { off(); try { res(u ? await profile(u) : null); } catch (e) { rej(e); } }); }),
   signUp: wrap(async ({ name, email, password }) => {
     if (!name.trim()) throw new Error('請輸入暱稱');
     const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);

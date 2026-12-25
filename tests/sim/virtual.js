@@ -44,6 +44,8 @@ export const PROFILES = [
   { n: '16 歲男・3 練', gender: 'male', days: 3, str: .9, adhere: .9, age: 16 },
   { n: '膝蓋不適（專業人員同意練其他部位）', gender: 'male', days: 4, str: 1.2, adhere: .9, level: 'exp', pain: { regions: { knee: '2026-01-05' }, cleared: true } },
   { n: '換動作愛好者', gender: 'male', days: 4, str: 1.2, adhere: .9, level: 'exp', swapper: .3 },
+  { n: '沿用預設 5 練、一週只來兩三天', gender: 'male', days: 5, str: 1.2, adhere: .45, level: 'exp' },
+  { n: '沿用預設 4 練、一週只來一兩天', gender: 'female', days: 4, str: 1.1, adhere: .35, level: 'exp' },
   { n: '週末戰士（只有六日）', gender: 'male', custom: { sat: ['legs', 'chest', 'back', 'core'], sun: ['legs', 'shoulders', 'back', 'chest'] }, str: 1.1, adhere: .9 },
 ];
 

@@ -14,7 +14,7 @@ import { EMPTY_DAY } from './lib/food.js';
 import { Icon } from './components/ui.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { CheckinBar } from './components/CheckinBar.jsx';
-import { TodayCard } from './components/TodayCard.jsx';
+import { TodayCard, TodayWait } from './components/TodayCard.jsx';
 import { BoardModal } from './components/Board.jsx';
 import { SettingsModal } from './components/SettingsModal.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
@@ -55,35 +55,46 @@ function App() {
   const owner = user ? user.uid : 'local';
   const [today, setToday] = useState(() => dkey(new Date()));
   const [coach, setCoach] = useState({});                       // 教練偏好與當天狀態
-  const planDays = defaultDays(checkins, logs, today);          // 沒存過排程的人：依最近 4 週實際練的天數選範本
-  const schedule = useMemo(() => saved || fromTemplate(gender, planDays), [saved, gender, planDays]);
+  /* 沒存過排程時顯示哪個範本：原本就有紀錄的人維持原來的預設（男 5 練、女 4 練），不因改版而變；全新使用者從 3 練全身開始 */
+  const hasHistory = Object.keys(checkins).length > 0 || Object.values(logs).some(l => (l || []).length > 0);
+  const tplDays = coach.tpl || (hasHistory ? (gender === 'female' ? 4 : 5) : 3);
+  const schedule = useMemo(() => saved || fromTemplate(gender, tplDays), [saved, gender, tplDays]);
+  const suggestDays = hasHistory ? defaultDays(checkins, logs, today) : 0;            // 依最近 4 週實際頻率，只當建議
+  const [authReady, setAuthReady] = useState(false), [ready, setReady] = useState(null), [loadErr, setLoadErr] = useState(false), [tryN, setTryN] = useState(0);
 
-  useEffect(() => { api.current().then(u => { if (u) { setUser(u); if (u.gender) setGenderS(u.gender); } }); }, []);
+  useEffect(() => { api.current().then(u => { if (u) { setUser(u); if (u.gender) setGenderS(u.gender); } }).catch(() => setToast('帳號資料讀取失敗，請檢查網路後重新整理')).finally(() => setAuthReady(true)); }, []);
+  /* 一次讀齊處方要用的紀錄。任何一項讀失敗就標記 loadErr：不開處方、也不允許會覆蓋舊資料的動作 */
   useEffect(() => {
-    api.getSchedule(owner).then(s => setSaved(s));
-    api.listLogs(owner).then(setLogs);
-    setCkUid(null);
-    if (user) { const id = user.uid; api.listCheckins(id).then(c => { setCheckins(c); setCkUid(id); }).catch(() => setCheckins({})); } else setCheckins({});
-  }, [owner]);
-  useEffect(() => { let on = true; setCoach({}); api.getCoach(owner).then(c => { if (on) setCoach(c || {}); }).catch(() => {}); return () => { on = false; }; }, [owner]);
+    if (!authReady) return;
+    let on = true; setReady(null); setLoadErr(false); setCkUid(null);
+    Promise.allSettled([api.getSchedule(owner), api.listLogs(owner), user ? api.listCheckins(owner) : {}, api.listClassLog(owner), api.getCoach(owner)]).then(([sc, lg, ck, cl, co]) => {
+      if (!on) return;
+      setSaved(sc.value || null); setLogs(lg.value || {}); setCheckins(ck.value || {}); setClassLog(cl.value || {}); setCoach(co.value || {});
+      if (user && ck.status === 'fulfilled') setCkUid(owner);
+      setLoadErr([sc, lg, ck, cl, co].some(x => x.status === 'rejected')); setReady(owner);
+    });
+    return () => { on = false; };
+  }, [owner, authReady, tryN]);
+  const okToWrite = () => { if (ready === owner && !loadErr) return true; setToast('紀錄還沒讀完，先別修改，請重新整理再試'); return false; };
   useEffect(() => {                                              // 放著過夜、隔天再打開：日期要跟著換
     const f = () => setToday(dkey(new Date())), t = setInterval(f, 60000);
     document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); };
   }, []);
   const [tables, setTables] = useState({}), [isAdmin, setIsAdmin] = useState(false);   // 每月團課課表：{ 'YYYY-MM': { rows, source } }
   useEffect(() => {
+    if (!authReady) return;
     let on = true; const m = monthOf(today);
     Promise.all([shiftMonth(m, -1), m, shiftMonth(m, 1)].map(x => api.getTimetable(owner, x).then(t => [x, t]).catch(() => [x, null]))).then(r => { if (on) setTables(Object.fromEntries(r.filter(([, t]) => t))); });
     api.isAdmin(owner).then(v => { if (on) setIsAdmin(!!v); }).catch(() => {});
     return () => { on = false; };
-  }, [owner, monthOf(today)]);
+  }, [owner, authReady, monthOf(today)]);
   const onSaveTable = async (month, rows) => {
     const t = await api.saveTimetable(owner, month, rows); setTables(x => ({ ...x, [month]: t }));
     setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到你的帳號（只有你看得到）`);
   };
   const classTips = useMemo(() => { const n = new Date(); return todayClasses(tables, today, n.getHours() * 60 + n.getMinutes(), ['yoga']).slice(0, 2).map(c => `${c.start} ${c.zh || c.en}`); }, [tables, today, tab]);
   const coachRef = useRef(coach); coachRef.current = coach;
-  const setPrefs = fn => { const next = typeof fn === 'function' ? fn(coachRef.current || {}) : fn; coachRef.current = next; setCoach(next); Promise.resolve(api.saveCoach(owner, JSON.parse(JSON.stringify(next)))).catch(() => setToast('設定沒存成功，請檢查網路')); };
+  const setPrefs = fn => { if (!okToWrite()) return; const next = typeof fn === 'function' ? fn(coachRef.current || {}) : fn; coachRef.current = next; setCoach(next); Promise.resolve(api.saveCoach(owner, JSON.parse(JSON.stringify(next)))).catch(() => setToast('設定沒存成功，請檢查網路')); };
   const coachInput = useMemo(() => ({ today, gender, body: (user && user.body) || {}, nutrition: (user && user.nutrition) || null, logs, checkins, classLog, meals: days, schedule, prefs: coach, day: coach.day && coach.day.date === today ? coach.day : {} }), [today, gender, user, logs, checkins, classLog, days, schedule, coach]);
   useEffect(() => { document.documentElement.dataset.g = gender === 'female' ? 'f' : 'm'; }, [gender]);
   useEffect(() => { // 手機版：把目前分頁捲到可見位置
@@ -94,10 +105,11 @@ function App() {
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t); }, [toast]);
 
   const loadDay = async date => {
-    let d = null; try { d = await api.getDay(owner, date); } catch (e) {}
+    let d = null; try { d = await api.getDay(owner, date); } catch (e) { d = { ...EMPTY_DAY, failed: true }; }
     setDays(m => ({ ...m, [date]: d || EMPTY_DAY }));
   };
   const saveDay = async (date, data) => {
+    if (days[date] && days[date].failed) { setToast('這天的紀錄還沒讀到，請稍後再試'); loadDay(date); return; }   // 沒讀到就存會把舊的蓋掉
     setDays(m => ({ ...m, [date]: data }));
     try { await api.saveDay(owner, date, data); } catch (x) { setToast('儲存失敗：' + (x && x.message ? x.message : '請稍後再試')); loadDay(date); }
   };
@@ -108,12 +120,14 @@ function App() {
     api.saveFoodPrefs(owner, next).catch(() => {});
   };
   useEffect(() => {
+    if (!authReady) return;                                      // 先確定是誰登入，避免多讀一輪
     setDays({}); for (let i = 0; i <= 7; i++) loadDay(addDays(dkey(new Date()), -i));   // 近 7 天的飲食與運動消耗也會影響處方
     api.getFoodPrefs(owner).then(p => setFoodPrefs({ favorites: [], recent: [], ...(p || {}) })).catch(() => {});
-  }, [owner]);
-  useEffect(() => { setClassLog({}); api.listClassLog(owner).then(c => setClassLog(c || {})).catch(() => {}); }, [owner]);
-  const dayData = async date => days[date] || (await api.getDay(owner, date).catch(() => null)) || EMPTY_DAY;
+  }, [owner, authReady]);
+  const dayData = async date => { if (days[date] && !days[date].failed) return days[date]; return (await api.getDay(owner, date)) || EMPTY_DAY; };
   const onLogClass = async (date, item, sync) => {
+    if (ready !== owner || loadErr) throw new Error('紀錄還沒讀完，請重新整理再試');
+    keepTpl();
     const cur = (classLog[date] && classLog[date].items) || [];
     setClassLog(await api.saveClassDay(owner, date, { items: [...cur, item] }));
     const msgs = [`已記錄 ${item.name}`];
@@ -122,17 +136,18 @@ function App() {
       const note = [rec && rec.note, `團課：${item.name}`].filter(Boolean).join('、').slice(0, 120);
       try { setCheckins(await api.saveCheckin(user.uid, date, { muscles, note })); msgs.push('已打卡'); } catch (e) { msgs.push('打卡失敗'); }
     }
-    if (sync.exercise && item.kcal > 0) {
+    if (sync.exercise && item.kcal > 0) try {
       const d = await dayData(date);
       await saveDay(date, { items: d.items || [], water: d.water || 0, exercise: [...(d.exercise || []), { id: 'cls_' + item.id, name: `團課｜${item.name}`, minutes: item.minutes, kcal: item.kcal }] });
       msgs.push(`運動消耗 +${item.kcal} kcal`);
-    }
+    } catch (e) { msgs.push('運動消耗沒同步到'); }
     setToast(msgs.join('・'));
   };
   const onDelClass = async (date, id) => {
+    if (!okToWrite()) return;
     const cur = (classLog[date] && classLog[date].items) || [];
     try { setClassLog(await api.saveClassDay(owner, date, { items: cur.filter(x => x.id !== id) })); } catch (x) { setToast('刪除失敗：' + x.message); return; }
-    const d = await dayData(date);   // 一併移除同步過去的運動消耗
+    const d = await dayData(date).catch(() => EMPTY_DAY);   // 一併移除同步過去的運動消耗
     if ((d.exercise || []).some(e => e.id === 'cls_' + id)) saveDay(date, { items: d.items || [], water: d.water || 0, exercise: d.exercise.filter(e => e.id !== 'cls_' + id) });
   };
   const loadBoard = () => {
@@ -158,19 +173,22 @@ function App() {
     setToast('設定已儲存');
   };
   const setGender = g => { setGenderS(g); LS.set('fit.gender', g); if (user) api.updateProfile(user.uid, { gender: g }); };
-  const setSchedule = fn => { const next = typeof fn === 'function' ? fn(schedule) : fn; setSaved(next); api.saveSchedule(owner, next); };
+  const setSchedule = fn => { if (!okToWrite()) return; const next = typeof fn === 'function' ? fn(schedule) : fn; setSaved(next); Promise.resolve(api.saveSchedule(owner, next)).catch(() => setToast('排程沒存成功，請檢查網路')); };
+  const keepTpl = () => { if (!saved && !coachRef.current.tpl && !hasHistory) setPrefs(c => ({ ...c, tpl: 3 })); };   // 新使用者第一次記錄時把範本固定下來
   const go = (id, exId) => {
     setTab(id); try { history.replaceState(null, '', '#' + id); } catch (e) {}
     const jump = () => { const el = exId && document.getElementById('ex-' + exId); window.scrollTo({ top: el ? el.getBoundingClientRect().top + window.scrollY - 124 : 0, behavior: 'auto' }); };
     if (exId) setTimeout(jump, 60); else jump();
   };
   const onDays = n => { setSchedule(fromTemplate(gender, n)); };
-  const onFinish = async (groups, note) => {                     // 把今天練過的部位併進打卡，不會蓋掉原本的備註
+  const onFinish = async (groups, note) => {
+    if (!okToWrite()) return;                     // 把今天練過的部位併進打卡，不會蓋掉原本的備註
     const rec = checkins[today], muscles = [...new Set([...((rec && rec.muscles) || []), ...groups])];
     const old = (rec && rec.note) || '', keep = old.split('、').filter(x => x && !x.startsWith('今日處方')).join('、');
     await onSave(today, { muscles, note: [keep, note].filter(Boolean).join('、').slice(0, 120) });
   };
   const onSave = async (date, data) => {
+    keepTpl();
     try {
       const all = await api.saveCheckin(user.uid, date, data); setCheckins(all);
       const ws = weekStart(new Date()), n = Object.keys(all).filter(k => k >= dkey(ws)).length;
@@ -178,6 +196,7 @@ function App() {
     } catch (x) { setToast('打卡失敗：' + (x && x.message ? x.message : '請稍後再試')); }
   };
   const onLog = async (exId, entry) => {
+    keepTpl();
     const all = await api.saveLog(owner, exId, entry);   // 失敗時丟出錯誤，由紀錄欄顯示原因
     setLogs(all);
     setToast(`已記錄 ${EX[exId].name}：${EX[exId].log ? entry.kg + ' ' + EX[exId].log.u1 : entry.kg > 0 ? entry.kg + ' kg' : '自體重'} × ${entry.reps}`);
@@ -207,11 +226,11 @@ function App() {
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {tab === 'overview' && (
           <div className="grid gap-6">
-            <TodayCard classTips={classTips} input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />
+            {ready !== owner ? <TodayWait /> : loadErr ? <TodayWait failed onRetry={() => setTryN(n => n + 1)} /> : <TodayCard classTips={classTips} input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />}
             <CheckinBar user={user} checkins={checkins} schedule={schedule} onSave={onSave} onOpenCal={() => setCalOpen(true)} onNeedLogin={() => setAuthOpen(true)}
               onSettings={() => setSetOpen(true)} board={board} boardState={boardState} onOpenBoard={() => setBoardOpen(true)}
               todayFood={days[dkey(new Date())]} onFood={() => go('food')} />
-            <Overview key={schedule.template || 'custom'} gender={gender} schedule={schedule} setSchedule={setSchedule} isTemplate={!saved || !!schedule.template} planDays={+String(schedule.template || '').split('-')[1] || 0} />
+            <Overview key={schedule.template || 'custom'} gender={gender} schedule={schedule} setSchedule={setSchedule} isTemplate={!saved || !!schedule.template} suggestDays={suggestDays} planDays={+String(schedule.template || '').split('-')[1] || 0} />
           </div>)}
         {tab === 'food' && <FoodPage user={user} days={days} loadDay={loadDay} saveDay={saveDay} checkins={checkins} prefs={foodPrefs} savePrefs={savePrefs}
           onSettings={() => setSetOpen(true)} onNeedLogin={() => setAuthOpen(true)} toast={setToast} />}
