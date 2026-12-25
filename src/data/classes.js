@@ -1,9 +1,9 @@
 /* =====================================================================
- * 團課：課程分類與課表
- * 課表來源：成吉思汗健身俱樂部 林口館 2026 年 12 月份課表（有氧／飛輪／格鬥教室）
- * 館方每月 1 號更新課表；換月時只要更新本檔的 CLASS_SOURCE 與 SCHEDULE。
+ * 團課：分類、強度、消耗估算，以及內建的 2026 年 12 月課表（成吉思汗 林口館）
+ * 之後每個月的課表不用改程式：網站「團課」頁按「更新課表」貼上並校對即可（見 lib/timetable.js）。
  * ===================================================================== */
-export const CLASS_SOURCE = { gym: '成吉思汗 林口館', month: '2026 年 12 月', note: '依館方公告課表整理，臨時異動以現場公告為準' };
+export const GYM = '成吉思汗 林口館';
+export const TABLE_NOTE = '依館方公告課表整理，臨時異動以現場公告為準';
 
 export const STUDIOS = [
   { k: 'aero', l: '有氧教室' },
@@ -125,11 +125,13 @@ const RAW = [
 ];
 
 const mins = (a, b) => { const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); return h2 * 60 + m2 - (h1 * 60 + m1); };
-export const SCHEDULE = RAW.map(([studio, day, start, end, en, zh, coach, cap, intensity, cat]) => ({
-  id: `${studio}-${day}-${start}`, studio, day, start, end, en, zh, coach, cap, intensity, cat,
-  name: zh ? `${en} ${zh}` : en, minutes: mins(start, end),
-  muscles: MUSCLE_OVERRIDE[en] || (CLASS_CATS.find(c => c.k === cat) || CLASS_CATS[0]).muscles,
-}));
+export const FIELDS = ['studio', 'day', 'start', 'end', 'en', 'zh', 'coach', 'cap', 'intensity', 'cat'];
+export const rowOf = a => Object.fromEntries(FIELDS.map((k, i) => [k, a[i]]));
+/* 內建課表：月份 → 原始資料列 */
+export const BUILTIN = { '2026-12': RAW.map(rowOf) };
+/* 資料列 → 畫面用的課程（加上 id、全名、分鐘數、對應肌群） */
+export const toClass = r => ({ ...r, id: `${r.studio}-${r.day}-${r.start}`, name: r.zh ? `${r.en} ${r.zh}`.trim() : r.en, minutes: mins(r.start, r.end),
+  muscles: MUSCLE_OVERRIDE[r.en] || (CLASS_CATS.find(c => c.k === r.cat) || CLASS_CATS[0]).muscles });
 
 export const classKcal = (cat, intensity, minutes, weight) => {
   const c = CLASS_CATS.find(x => x.k === cat) || CLASS_CATS[0], i = INTENSITY.find(x => x.k === intensity) || INTENSITY[2];

@@ -15,6 +15,19 @@ service cloud.firestore {
         && request.resource.data.weekDays is int && request.resource.data.weekDays >= 0 && request.resource.data.weekDays <= 7;
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+    // 管理員名單：只能在 Firebase 主控台手動新增（文件 ID＝管理員的 UID）；本人可以查自己是不是管理員
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if false;
+    }
+    // 每月團課課表（文件 ID＝YYYY-MM）：所有人可讀，只有管理員能更新
+    match /timetables/{month} {
+      allow read: if true;
+      allow write: if request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && month.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['month', 'rows', 'updatedAt'])
+        && request.resource.data.rows is list && request.resource.data.rows.size() <= 300;
+    }
     // 動作資料庫（若改放 Firestore）：所有人可讀，只能從後台寫入
     match /exercises/{id} {
       allow read: if true;
