@@ -98,7 +98,8 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
               <li key={it.slot} className={`p-4 sm:px-7 sm:py-5 ${done ? 'bg-acc/[0.06]' : ''}`} data-item={it.id}>
                 <div className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
                   <span className={`mt-0.5 grid place-items-center w-7 h-7 rounded-full text-sm font-bold ${done ? 'bg-acc text-onacc' : 'bg-panel2 border border-line text-mute'}`}>{done ? <Icon n="check" size={15} /> : i + 1}</span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-8">
+                    <div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <h3 className="font-bold text-[17px] leading-snug">{it.name}</h3>
                       <span className={`text-[11px] font-bold px-2 h-6 inline-flex items-center rounded-full whitespace-nowrap ${b[1]}`}>{b[0]}{delta}</span>
@@ -110,15 +111,20 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
                       <span className="text-mute text-lg">×</span><b className="text-[34px] font-extrabold">{it.sets}</b><span className="text-base font-semibold">組</span>
                     </p>
                     <p className="mt-1.5 text-[13px] text-mute">{[it.kgNote, `每組留約 ${it.rir} 下力氣`, `休息 ${it.rest}`].filter(Boolean).join('・')}</p>
-                    <p className="mt-1.5 text-[15px] leading-relaxed text-ink/85">{done ? <span className="font-semibold text-acct">今天做了 {done.kg > 0 ? `${done.kg} kg` : '自體重'} × {done.rl ? done.rl.join('、') : done.reps} 下</span> : it.warm ? '先把肩膀轉開再開始，重量寧輕勿重。' : it.reason}</p>
+                    </div>
+                    <div>
+                    <p className="mt-1.5 lg:mt-1 text-[15px] leading-relaxed text-ink/85">{done ? <span className="font-semibold text-acct">今天做了 {done.kg > 0 ? `${done.kg} kg` : '自體重'} × {done.rl ? done.rl.join('、') : done.reps} 下</span> : it.warm ? '先把肩膀轉開再開始，重量寧輕勿重。' : it.reason}</p>
                     {it.warmup && it.warmup.length > 0 && !done && <p className="mt-1 text-[13px] text-mute">熱身組：{it.warmup.map(([k, r]) => `${k} kg × ${r}`).join(' → ')}，不算在 {it.sets} 組裡</p>}
                     {(it.notes || []).map(n => <p key={n} className="mt-1 text-[13px] font-semibold text-[#9a5b00]">{n}</p>)}
+                    </div>
+                    <div className="lg:col-span-2">
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {!it.warm && <button onClick={() => setOpenId(open ? null : it.id)} aria-expanded={open} aria-label={`${open ? '收起' : done ? '修改' : '記錄'} ${it.name}`} className={`h-10 px-4 rounded-xl text-sm font-bold ${open ? 'border border-line bg-panel' : done ? 'border border-line' : 'bg-acc text-onacc'}`}>{open ? '收起' : done ? '修改' : '開始記錄'}</button>}
                       <button onClick={() => go(META[it.id].g === 'back' && it.id === 'home-pullup' ? 'cardio' : META[it.id].g, it.id)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="play" size={13} />看動作</button>
                       {!done && !it.warm && <button onClick={() => setSwapFor(it)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="swap" size={14} />換一個</button>}
                     </div>
                     {open && <SetLogger key={it.id + (done ? done.updatedAt : '')} item={it} saved={done} onSave={e => save(it, e)} onDelete={() => { onDelLog(it.id, today); setOpenId(null); }} />}
+                    </div>
                   </div>
                 </div>
               </li>);

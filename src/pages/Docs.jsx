@@ -9,9 +9,8 @@ import RULES_SRC from '../../firestore.rules?raw';
 export const DOCS = [
   ['網站架構', `/ (SPA，hash 路由)
 ├─ Navbar：Logo｜男生版/女生版切換｜登入/頭像選單
-├─ CheckinBar：今日日期、本週進度（/7 天）、今日營養目標｜肌群多選、備註、完成打卡、歷史痕跡｜健人榜
 ├─ Tabs（手機版橫向滑動）
-│  ├─ #overview   總覽與週課表（建議分化、排程器、訓練量）
+│  ├─ #overview   今日處方（TodayCard）→ 打卡與健人榜（CheckinBar）→ 建議分化、排程器、訓練量
 │  ├─ #classes    團課（本週課表、分類、上課紀錄）
 │  ├─ #food       食物分析（攝取／目標、三大營養素、飲水、運動消耗、記錄飲食）
 │  ├─ #chest      胸部訓練        ✅
@@ -36,15 +35,14 @@ export const DOCS = [
 ${Object.entries(PAGES).map(([k, P]) => `  ${(P.title + '　　　　').slice(0, 6)} #${k.padEnd(11)} ${String(P.order.m.length).padStart(2)} 個動作`).join('\n')}
 每個動作：SVG 關節動畫＋男女版處方（組數／次數／休息／RPE／節奏）＋4 步驟要領＋教練提醒＋組間計時器＋負重紀錄`],
   ['專案檔案結構（Vite + React + Tailwind）', `src/
-  main.jsx  App.jsx
-  services/api.local.js      // 目前預覽：LocalStorage 模擬
-  services/api.firebase.js   // 正式版：換掉 import 即可
-  data/groups.js  data/templates.js
-  data/exercises/chest.js  legs.js  back.js ...
-  anim/figure.js             // 關節角度動畫引擎（FK + IK）
-  components/Navbar.jsx GenderSwitch.jsx CheckinBar.jsx
-             AuthModal.jsx CalendarModal.jsx Figure.jsx ExerciseCard.jsx
-  pages/Overview.jsx GroupPage.jsx`],
+  App.jsx                    // 狀態與資料流
+  engine/                    // 建議引擎（純函式）：history → progression → planner；rules 放依據
+  components/TodayCard.jsx   // 今日處方；SetLogger（逐組記錄）、WhyModal（規則與依據）、TimetableModal（換課表）
+  pages/                     // Overview、FoodPage、ClassPage、GroupPage、Docs
+  data.js  anim.js           // 53 個動作與動畫引擎
+  lib/timetable.js           // 課表解析、檢查、比較
+  services/api.*.js          // 本機／Firebase 資料層（介面一致）
+tests/unit  tests/sim  tests/e2e`],
   ['Firestore Schema', `users/{uid}
   displayName: string
   email: string
@@ -66,6 +64,7 @@ users/{uid}/checkins/{YYYY-MM-DD}  // 以日期當文件 ID：一天一筆、可
 
 users/{uid}/lifts/{exerciseId}     // 每個動作一份文件，保留最近 60 筆
   entries: [{ date: "2026-12-10", kg: 60, reps: 8, updatedAt: number }]   // 新到舊、同一天覆寫
+  // 新增的選填欄位：sets 組數、rl 每組次數 [8,8,7]、rir 最後一組還能做幾下、light 減量或沒力的日子；沒有這些欄位的舊紀錄照樣能讀
   // 有氧類沿用同欄位：kg = 分鐘、reps = 坡度% 或距離 m（顯示單位寫在 exercises.log）
 
 users/{uid}/meals/{YYYY-MM-DD}     // 食物分析：每天一份
@@ -79,6 +78,16 @@ users/{uid}/classlog/{YYYY-MM-DD}  // 團課上課紀錄
 users/{uid}/prefs/food             // 我的最愛與最近吃過（食物快照）
   favorites: [{ id, cat, name, serving, kcal, protein, carbs, fat }]
   recent:    [ 同上，最多 20 筆 ]
+
+users/{uid}/prefs/coach            // 教練偏好與當天狀態
+  minutes, equip(gym|db|bw), level(new|exp), asked
+  pain: { regions:{ knee:"2026-12-24" }, red, cleared } | null
+  day:  { date, energy, minutes, force, focus, swaps:{}, skip:[] }   // 只在當天有效
+
+timetables/{YYYY-MM}               // 每月團課課表（所有人可讀，admins 可寫）
+  month, rows: [{ studio, day, start, end, en, zh, coach, cap, intensity, cat }], updatedAt
+users/{uid}/prefs/timetable_{YYYY-MM}   // 不是管理員時存成自己的
+admins/{uid}                       // 只能在 Firebase 主控台手動新增
 
 users/{uid}/schedule/current       // Firestore 不支援巢狀陣列，所以用 map
   template: "male-5" | "female-4" | null
@@ -113,7 +122,7 @@ export function Docs() {
       <div>
         <p className="font-d text-acct font-bold tracking-wide">DEVELOPER NOTES</p>
         <h1 className="font-d text-4xl sm:text-5xl font-extrabold leading-none mt-1">網站架構與資料庫</h1>
-        <p className="mt-3 text-ink/85 leading-relaxed">男生版為深色＋螢光綠、女生版為淺米白＋活力橘，透過 <code className="text-acct">html[data-g]</code> 切換整組 CSS 變數（含動畫筆畫色）。資料層 <code className="text-acct">api</code> 有本機（LocalStorage）與 Firebase 兩個版本，介面完全相同，由環境變數 <code className="text-acct">VITE_DATA_SOURCE</code> 切換，UI 不需要改。目前使用：<b>{api.mode === 'firebase' ? 'Firebase' : '本機 LocalStorage'}</b>。動作動畫以「關節角度關鍵影格」描述，依各版本的 Tempo（離心-停頓-向心-停頓）即時補間。</p>
+        <p className="mt-3 text-ink/85 leading-relaxed">男生版為淺灰白＋螢光綠、女生版為淺米白＋活力橘，透過 <code className="text-acct">html[data-g]</code> 切換整組 CSS 變數（含動畫筆畫色）。資料層 <code className="text-acct">api</code> 有本機（LocalStorage）與 Firebase 兩個版本，介面完全相同，由環境變數 <code className="text-acct">VITE_DATA_SOURCE</code> 切換，UI 不需要改。目前使用：<b>{api.mode === 'firebase' ? 'Firebase' : '本機 LocalStorage'}</b>。動作動畫以「關節角度關鍵影格」描述，依各版本的 Tempo（離心-停頓-向心-停頓）即時補間。</p>
       </div>
       {DOCS.map(([t, code]) => (
         <section key={t} className="rounded-2xl border border-line bg-panel overflow-hidden">
