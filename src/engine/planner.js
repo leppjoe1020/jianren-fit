@@ -250,7 +250,7 @@ export function plan(raw) {
     const o = progress(id, before(logs[id]), { ...ctx0, deload, tired: tiredNotes || push, easyWhy: push ? `已經連練 ${S.streak} 天` : tiredNotes && energy !== 'low' ? '最近比較累' : undefined, muscleGap: mg == null || mg > 900 ? undefined : mg, sets: p.sets });
     if (rest) o.sets = Math.max(2, Math.min(o.sets, 3));
     const it = { ...o, slot: p.id, group: p.k, name: EX[id].name, en: EX[id].en, big: !!M.big, warm: !!M.warm, rest: EX[id].rx[g].rest, tempo: EX[id].rx[g].tempo, catchup: catchup.includes(p.k) };
-    if (first && M.big && o.kg > 0) { it.warmup = warmupSets(o.kg, M.load); first = false; }
+    if (first && M.big && o.kg > 0 && o.change !== 'start') {   // 還在找重量的動作，本來就是從輕的開始 it.warmup = warmupSets(o.kg, M.load); first = false; }
     return it;
   });
   if (minutes <= 45) pairUp(items);

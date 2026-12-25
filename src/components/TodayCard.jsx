@@ -50,7 +50,7 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-sm text-mute">今天 {d.getMonth() + 1}/{d.getDate()} {wd}{p.kind === 'train' ? '，練' : ''}</p>
-        <h1 className="font-d text-4xl sm:text-5xl font-extrabold leading-[1.05] mt-1">{p.title}</h1>
+        <h1 className={`font-d ${p.title.length > 6 ? 'text-[28px]' : 'text-4xl'} sm:text-5xl font-extrabold leading-[1.1] mt-1`}>{p.title}</h1>
         {p.kind === 'train' && <p className="mt-1.5 text-sm text-mute">{work.length} 個動作・約 {p.minutesEst} 分鐘{p.deload ? '・減量週' : ''}{nDone ? <b className="text-acct">・已完成 {nDone}</b> : ''}</p>}
       </div>
       {p.kind !== 'stop' && p.kind !== 'pain' && <button onClick={() => setPain(true)} className="shrink-0 h-10 px-3 rounded-full border border-line text-sm font-semibold inline-flex items-center gap-1.5 hover:border-acc/60"><Icon n="shield" size={15} />不舒服</button>}
