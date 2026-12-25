@@ -77,6 +77,15 @@ export const api = {
     LS.set(`fit.${uid}.classlog`, all); return { ...all };
   },
 
+  // 教練偏好：{ minutes, equip, level, days, pain, day:{ date, energy, swaps… } }
+  async getCoach(uid) { return LS.get(`fit.${uid}.coach`, null); },
+  async saveCoach(uid, v) { LS.set(`fit.${uid}.coach`, v); },
+
+  // 每月團課課表：{ rows, updatedAt }；本機版只存在這台瀏覽器
+  async isAdmin() { return true; },
+  async getTimetable(uid, month) { const t = LS.get('fit.timetables', {})[month]; return t ? { ...t, source: 'shared' } : null; },
+  async saveTimetable(uid, month, rows) { const all = LS.get('fit.timetables', {}); all[month] = { month, rows, updatedAt: Date.now() }; LS.set('fit.timetables', all); return { ...all[month], source: 'shared' }; },
+
   async getSchedule(uid) { return LS.get(`fit.${uid}.schedule`, null); },
   async saveSchedule(uid, s) { LS.set(`fit.${uid}.schedule`, { ...s, updatedAt: Date.now() }); },
 };

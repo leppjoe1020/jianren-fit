@@ -29,21 +29,25 @@ function solve(ex, p) {
   if (ex.root === 'ankle') { ank = [p.x, p.y]; knee = subv(ank, p.sh, SEG.sh); hip = subv(knee, p.th, SEG.th); }
   else if (ex.root === 'hand') { hand = [p.x, p.y]; elb = subv(hand, p.fa, SEG.fa); sh = subv(elb, p.ua, SEG.ua); hip = subv(sh, tA, SEG.t); }
   else hip = [p.x, p.y];
-  if (!sh) sh = addv(hip, tA, SEG.t);
+  /* 捲腹類動作：骨盆角度 t 不變、上半段脊椎再往前彎 curl 度 */
+  const uA = p.curl ? tA - p.curl : tA; let mid = null;
+  if (!sh) { if (p.curl) { mid = addv(hip, tA, SEG.t * .45); sh = addv(mid, uA, SEG.t * .55); } else sh = addv(hip, tA, SEG.t); }
   if (!knee) {
     if (ex.footFix) [knee, ank] = ik(hip, ex.footFix, SEG.th, SEG.sh, ex.knee || 'up');
     else { knee = addv(hip, p.th, SEG.th); ank = addv(knee, p.sh, SEG.sh); }
   }
   const u = dirv(tA), n = [-u[1], u[0]];           // u：軀幹向上方向；n：身體正面
-  const J = { hip, sh, knee, ank, u, n, head: addv(hip, tA, SEG.h) };
-  J.toe = addv(ank, p.ft != null ? p.ft : p.sh + 90, SEG.ft);
+  const J = { hip, sh, knee, ank, u, n, mid, head: mid ? addv(sh, uA, SEG.h - SEG.t) : addv(hip, tA, SEG.h) };
+  if (mid) J.uu = dirv(uA);
+  const flat = ex.root === 'ankle' && Math.abs(p.sh) < 60;           // 站著的動作：腳掌踩平，不跟著小腿傾斜
+  J.toe = addv(ank, p.ft != null ? p.ft : flat ? 90 : p.sh + 90, SEG.ft);
   if (ex.foot2Fix) { [J.knee2, J.ank2] = ik(hip, ex.foot2Fix, SEG.th, SEG.sh, 'down'); J.toe2 = addv(J.ank2, ex.ft2 != null ? ex.ft2 : 90, SEG.ft); }
-  else if (p.th2 != null) { J.knee2 = addv(hip, p.th2, SEG.th); J.ank2 = addv(J.knee2, p.sh2, SEG.sh); J.toe2 = addv(J.ank2, p.sh2 + 90, SEG.ft); }
+  else if (p.th2 != null) { J.knee2 = addv(hip, p.th2, SEG.th); J.ank2 = addv(J.knee2, p.sh2, SEG.sh); J.toe2 = addv(J.ank2, p.ft2 != null ? p.ft2 : p.sh2 + 90, SEG.ft); }
   if (!elb) {
     let T = ex.handFix;
     if (p.hx != null) T = [p.hx, p.hy];
     if (ex.handTo === 'hip') T = [hip[0] + n[0] * 9, hip[1] + n[1] * 9];
-    if (ex.handTo === 'head') T = [hip[0] + u[0] * 60 + n[0] * 8, hip[1] + u[1] * 60 + n[1] * 8];
+    if (ex.handTo === 'head') { const v = J.uu || u, m = [-v[1], v[0]]; T = [sh[0] + v[0] * 4 + m[0] * 8, sh[1] + v[1] * 4 + m[1] * 8]; }
     if (ex.handTo === 'chest') T = [hip[0] + u[0] * 40 + n[0] * 7, hip[1] + u[1] * 40 + n[1] * 7];
     if (T) [elb, hand] = ik(sh, T, SEG.ua, SEG.fa, ex.elbow);
     else { elb = addv(sh, p.ua, SEG.ua); hand = addv(elb, p.fa, SEG.fa); }
@@ -120,8 +124,8 @@ function drawSide(ex, p, I) {
   s += ex.swap ? leg1 : leg2;
   const a2 = p.a2x != null ? [p.a2x, p.a2y] : ex.arm2Fix;
   if (a2) { const [E2, H2] = ik(J.sh, a2, SEG.ua, SEG.fa, ex.arm2Pref || 'right'); s += pline([J.sh, E2, H2], 'bd', 6); }
-  const neck = [J.head[0] - J.u[0] * 9, J.head[1] - J.u[1] * 9];
-  s += ln(J.hip, J.sh, 'b', 9) + ln(J.sh, neck, 'b', 5);
+  const hu = J.uu || J.u, neck = [J.head[0] - hu[0] * 9, J.head[1] - hu[1] * 9];
+  s += (J.mid ? `<path d="M${J.hip.map(fx).join(' ')} Q${J.mid.map(fx).join(' ')} ${J.sh.map(fx).join(' ')}" class="b" stroke-width="9"/>` : ln(J.hip, J.sh, 'b', 9)) + ln(J.sh, neck, 'b', 5);
   s += ex.swap ? leg2 : leg1;
   s += pline([J.sh, J.elb, J.hand], 'b', 6);
   s += circ(J.head, 9.5, 'hd');
@@ -205,6 +209,8 @@ function drawFront(ex, p, I) {
 
 const mixPose = (a, b, k) => { const o = {}; for (const key in a) o[key] = b[key] == null ? a[key] : a[key] + (b[key] - a[key]) * k; for (const key in b) if (o[key] == null) o[key] = b[key]; return o; };
 
+export { solve };
+export const poseAt = (ex, k) => mixPose(ex.a, ex.b, k);
 export function drawScene(ex, k, I, u) {
   const p = ex.cycle ? ex.cycle(u || 0) : mixPose(ex.a, ex.b, k);
   if (ex.view === 'top') return (ex.props || '') + drawTop(ex, p, I) + '<text x="12" y="20" class="lbl">俯視圖</text>';

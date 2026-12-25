@@ -54,7 +54,7 @@ const listCheckins = async uid => Object.fromEntries((await getDocs(collection(d
 export const api = {
   mode: 'firebase',
   guestEnabled: import.meta.env.VITE_ALLOW_GUEST === 'true',   // 需先在 Firebase 啟用「匿名」登入
-  current: () => new Promise(res => { const off = onAuthStateChanged(auth, async u => { off(); res(u ? await profile(u) : null); }); }),
+  current: () => new Promise((res, rej) => { const off = onAuthStateChanged(auth, async u => { off(); try { res(u ? await profile(u) : null); } catch (e) { rej(e); } }); }),
   signUp: wrap(async ({ name, email, password }) => {
     if (!name.trim()) throw new Error('請輸入暱稱');
     const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -128,6 +128,30 @@ export const api = {
     const ref = doc(db, 'users', uid, 'classlog', date);
     if (data && data.items && data.items.length) await setDoc(ref, { ...data, date, updatedAt: Date.now() }); else await deleteDoc(ref);
     return this.listClassLog(uid);
+  },
+
+  // 教練偏好：users/{uid}/prefs/coach（現有安全規則就能用）
+  async getCoach(uid) {
+    if (isLocal(uid)) return localApi.getCoach('local');
+    const s = await getDoc(doc(db, 'users', uid, 'prefs', 'coach')); return s.exists() ? s.data() : null;
+  },
+  saveCoach: (uid, v) => isLocal(uid) ? localApi.saveCoach('local', v) : setDoc(doc(db, 'users', uid, 'prefs', 'coach'), v),
+
+  // 每月團課課表：全站共用 timetables/{YYYY-MM}（只有 admins 裡的帳號能寫）；沒有權限時存成自己的 users/{uid}/prefs/timetable_YYYY-MM
+  async isAdmin(uid) { if (isLocal(uid)) return false; try { return (await getDoc(doc(db, 'admins', uid))).exists(); } catch (e) { return false; } },
+  async getTimetable(uid, month) {
+    const read = async (ref, source) => { try { const s = await getDoc(ref); return s.exists() ? { ...s.data(), source } : null; } catch (e) { return null; } };   // 規則還沒更新時讀不到，不影響其他功能
+    const shared = await read(doc(db, 'timetables', month), 'shared');
+    const mine = isLocal(uid) ? await localApi.getTimetable('local', month) : await read(doc(db, 'users', uid, 'prefs', 'timetable_' + month), 'mine');
+    if (shared && mine) return (mine.updatedAt || 0) > (shared.updatedAt || 0) ? { ...mine, source: 'mine' } : shared;
+    return shared || (mine ? { ...mine, source: 'mine' } : null);
+  },
+  async saveTimetable(uid, month, rows) {
+    const v = { month, rows, updatedAt: Date.now() };
+    if (isLocal(uid)) return { ...(await localApi.saveTimetable('local', month, rows)), source: 'mine' };
+    try { await setDoc(doc(db, 'timetables', month), v); return { ...v, source: 'shared' }; }
+    catch (e) { if (e.code !== 'permission-denied') throw new Error(MSG[e.code] || e.message); }
+    await setDoc(doc(db, 'users', uid, 'prefs', 'timetable_' + month), v); return { ...v, source: 'mine' };
   },
 
   async getSchedule(uid) { if (isLocal(uid)) return localApi.getSchedule('local'); const s = await getDoc(doc(db, 'users', uid, 'schedule', 'current')); return s.exists() ? s.data() : null; },

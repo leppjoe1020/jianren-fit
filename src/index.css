@@ -5,8 +5,8 @@
 /* VOICE: 健身房裡的教練白板——直接、有能量、數字說話
    IDEA: 每張動作卡像訓練處方單，左邊是會動的示範，右邊是處方與要領
    PICTURE: 線條小人依 Tempo 做完整一下，目標肌群以螢光色發亮
-   COLOUR/TYPE: 男生版近黑底＋螢光綠；女生版淺米白底＋活力橘；Barlow Condensed 數字 + Noto Sans TC
-   LAYOUT: 置頂導覽 → 打卡欄 → 黏性分頁列 → 內容（最寬 1152px） */
+   COLOUR/TYPE: 男生版淺灰白底＋螢光綠；女生版淺米白底＋活力橘；Barlow Condensed 數字 + Noto Sans TC
+   LAYOUT: 置頂導覽 → 黏性分頁列 → 今日處方 → 打卡欄 → 排程（最寬 1152px） */
 :root, :root[data-g=m] {
   /* 男生版：淺灰白底＋螢光綠（填色用亮綠、文字用深橄欖綠，白底上才看得清楚） */
   color-scheme: light;
