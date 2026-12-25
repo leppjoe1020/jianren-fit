@@ -5,7 +5,7 @@ import { progress, sanitize, warmupSets } from '../../src/engine/progression.js'
 import { META } from '../../src/engine/meta.js';
 import { addDays, dow, monday } from '../../src/engine/time.js';
 import { summarize, normEntry, hardWeeks } from '../../src/engine/history.js';
-import { fromTemplate, defaultDays } from '../../src/lib/plan.js';
+import { fromTemplate, defaultDays, suggestDays } from '../../src/lib/plan.js';
 import { EX, PAGES } from '../../src/data.js';
 
 const T = '2026-12-24';                                             // 週四
@@ -111,6 +111,7 @@ describe('資料完整性', () => {
   it('每個動作都有訓練屬性，且分組與頁面一致', () => { expect(Object.keys(META).sort()).toEqual(Object.keys(EX).sort()); for (const [k, P] of Object.entries(PAGES)) for (const id of P.order.m) if (id !== 'home-pullup') expect(META[id].g).toBe(k); });
   it('範本：每種天數每週都練到四大肌群', () => { for (const g of ['male', 'female']) for (const n of [2, 3, 4, 5]) { const a = archetypes(fromTemplate(g, n)), all = new Set(a.list.flatMap(x => x.groups)); expect(a.strengthDays.filter(Boolean).length).toBe(g === 'female' && n === 4 ? 4 : n); for (const k of ['chest', 'back', 'legs', 'shoulders']) expect(all.has(k)).toBe(true); } });
   it('沒存過排程的人依實際頻率選範本', () => { expect(defaultDays({}, {}, T)).toBe(3); const c = {}; for (let i = 1; i <= 28; i++) if (i % 7 < 5) c[ago(i)] = { muscles: ['chest'] }; expect(defaultDays(c, {}, T)).toBe(5); });
+  it('紀錄不到兩週就不建議換範本', () => { expect(suggestDays({ [ago(3)]: { muscles: ['chest'] } }, {}, T)).toBe(0); expect(suggestDays({}, {}, T)).toBe(0); const c = {}; for (let i = 1; i <= 21; i += 3) c[ago(i)] = { muscles: ['back'] }; expect(suggestDays(c, {}, T)).toBeGreaterThanOrEqual(2); });
   it('飲食提醒只提醒吃不夠，紀錄不足就不說話', () => {
     const meals = Object.fromEntries([1, 2, 3].map(d => [ago(d), { items: [{ kcal: 900, protein: 40 }] }])), nutrition = { kcal: 2200, protein: 130 };
     expect(foodTips({ today: T, meals, nutrition }).map(t => t.k)).toEqual(['protein', 'kcal']); expect(foodTips({ today: T, meals: { [ago(1)]: meals[ago(1)] }, nutrition })).toEqual([]);

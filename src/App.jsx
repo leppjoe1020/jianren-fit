@@ -9,7 +9,7 @@ import { api } from './services/api.js';
 import { dkey, weekStart } from './lib/date.js';
 import { addDays } from './engine/time.js';
 import { monthOf, shiftMonth, monthLabel, todayClasses } from './lib/timetable.js';
-import { fromTemplate, defaultDays } from './lib/plan.js';
+import { fromTemplate, suggestDays as suggest } from './lib/plan.js';
 import { EMPTY_DAY } from './lib/food.js';
 import { Icon } from './components/ui.jsx';
 import { Navbar } from './components/Navbar.jsx';
@@ -59,7 +59,7 @@ function App() {
   const hasHistory = Object.keys(checkins).length > 0 || Object.values(logs).some(l => (l || []).length > 0);
   const tplDays = coach.tpl || (hasHistory ? (gender === 'female' ? 4 : 5) : 3);
   const schedule = useMemo(() => saved || fromTemplate(gender, tplDays), [saved, gender, tplDays]);
-  const suggestDays = hasHistory ? defaultDays(checkins, logs, today) : 0;            // 依最近 4 週實際頻率，只當建議
+  const suggestDays = suggest(checkins, logs, today);            // 依最近 4 週實際頻率，只當建議
   const [authReady, setAuthReady] = useState(false), [ready, setReady] = useState(null), [loadErr, setLoadErr] = useState(false), [tryN, setTryN] = useState(0);
 
   useEffect(() => { api.current().then(u => { if (u) { setUser(u); if (u.gender) setGenderS(u.gender); } }).catch(() => setToast('帳號資料讀取失敗，請檢查網路後重新整理')).finally(() => setAuthReady(true)); }, []);
