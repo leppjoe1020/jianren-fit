@@ -29,7 +29,7 @@ export function SetLogger({ item, saved, onSave, onDelete }) {
     <div className="mt-3 rounded-xl border border-line bg-bg p-3 sm:p-4 grid gap-3" data-logger={item.id}>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
         <label className="text-xs text-mute">{bw ? '外加重量（沒有填 0）' : item.load === 'db' ? '單手重量 kg' : item.kgNote === '含槓' ? '總重 kg（含槓）' : '重量 kg'}
-          <input className="mt-1 w-full h-12 rounded-xl bg-panel border border-line px-3 font-d text-xl font-bold tabular-nums focus:outline-none focus:border-acc" type="number" inputMode="decimal" step="0.5" min="0" value={kg} onChange={e => setKg(e.target.value)} aria-label={`${item.name} 重量`} />
+          <input className="mt-1 w-full h-12 rounded-xl bg-panel border border-line px-3 font-d text-xl font-bold text-ink tabular-nums focus:outline-none focus:border-acc" type="number" inputMode="decimal" step="0.5" min="0" value={kg} onChange={e => setKg(e.target.value)} aria-label={`${item.name} 重量`} />
         </label>
         <div className="self-end"><RestTimer label={item.rest} kick={kick} /></div>
       </div>

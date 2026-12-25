@@ -113,8 +113,8 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
                     <p className="mt-1.5 text-[15px] leading-relaxed text-ink/85">{done ? <span className="font-semibold text-acct">今天做了 {done.kg > 0 ? `${done.kg} kg` : '自體重'} × {done.rl ? done.rl.join('、') : done.reps} 下</span> : it.warm ? '先把肩膀轉開再開始，重量寧輕勿重。' : it.reason}</p>
                     {it.warmup && it.warmup.length > 0 && !done && <p className="mt-1 text-[13px] text-mute">熱身組：{it.warmup.map(([k, r]) => `${k} kg × ${r}`).join(' → ')}，不算在 {it.sets} 組裡</p>}
                     {(it.notes || []).map(n => <p key={n} className="mt-1 text-[13px] font-semibold text-[#9a5b00]">{n}</p>)}
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      {!it.warm && <button onClick={() => setOpenId(open ? null : it.id)} aria-expanded={open} className={`h-10 px-4 rounded-xl text-sm font-bold ${open ? 'border border-line bg-panel' : done ? 'border border-line' : 'bg-acc text-onacc'}`}>{open ? '收起' : done ? '修改紀錄' : '記錄這個動作'}</button>}
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {!it.warm && <button onClick={() => setOpenId(open ? null : it.id)} aria-expanded={open} aria-label={`${open ? '收起' : done ? '修改' : '記錄'} ${it.name}`} className={`h-10 px-4 rounded-xl text-sm font-bold ${open ? 'border border-line bg-panel' : done ? 'border border-line' : 'bg-acc text-onacc'}`}>{open ? '收起' : done ? '修改' : '開始記錄'}</button>}
                       <button onClick={() => go(META[it.id].g === 'back' && it.id === 'home-pullup' ? 'cardio' : META[it.id].g, it.id)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="play" size={13} />看動作</button>
                       {!done && !it.warm && <button onClick={() => setSwapFor(it)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="swap" size={14} />換一個</button>}
                     </div>

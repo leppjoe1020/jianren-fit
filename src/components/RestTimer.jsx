@@ -28,7 +28,7 @@ export function RestTimer({ label, title = '組間休息', kick = 0 }) {
   return (
     <div className={`relative rounded-xl border px-3 py-2.5 transition-colors ${done ? 'flash border-acc' : running ? 'bg-acc/10 border-acc' : 'bg-bg border-line'}`}>
       <button onClick={press} className="w-full text-left" aria-label={done ? '計時結束，點擊關閉提示' : running ? '暫停計時' : `開始 ${label} ${title}倒數`}>
-        <span className="text-xs flex items-center gap-1 text-mute whitespace-nowrap"><Icon n={done ? 'bell' : 'timer'} size={13} />{done ? '時間到！' : running ? '倒數中・點擊暫停' : paused != null ? '已暫停・點擊繼續' : <>{title}<span className="ml-auto pr-0.5 text-acct font-semibold">▶ 計時</span></>}</span>
+        <span className="text-xs flex items-center gap-1 text-mute whitespace-nowrap"><Icon n={done ? 'bell' : 'timer'} size={13} />{done ? '時間到！' : running ? '倒數中' : paused != null ? '已暫停' : <>{title}<span className="ml-auto pr-0.5 text-acct font-semibold">▶ 計時</span></>}</span>
         <span className="block font-d text-xl font-bold leading-tight mt-0.5 tabular-nums">{active ? `${Math.floor(shown / 60)}:${pad(shown % 60)}` : label}</span>
       </button>
       {running && <span className="absolute left-0 bottom-0 h-[3px] rounded-b-xl bg-acc" style={{ width: (left / total * 100) + '%' }} />}
