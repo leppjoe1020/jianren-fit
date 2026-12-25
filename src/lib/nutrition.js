@@ -30,7 +30,7 @@ export function calcTargets(body) {
   /* 安全下限：減脂也不低於基礎代謝與每日 1200 大卡；體重過輕（BMI < 18.5）或未滿 18 歲不提供減脂目標 */
   const noCut = goal.k === 'cut' && (bmi < 18.5 || age < 18), floor = Math.max(1200, bmr);
   const raw = tdee * (noCut ? 1 : goal.kcal), low = !noCut && goal.k === 'cut' && raw < floor;
-  const kcal = Math.round((low ? floor : raw) / 10) * 10;
+  const kcal = Math.round((low ? floor : noCut ? Math.max(1200, raw) : raw) / 10) * 10;
   const note = noCut ? (age < 18 ? '未滿 18 歲不提供減脂目標，先以維持體重計算；想調整體重請和醫師或營養師討論。' : `BMI ${bmi.toFixed(1)} 已經低於 18.5，不提供減脂目標，先以維持體重計算。`)
     : low ? `減 20% 會低於安全下限，已改用 ${kcal} 大卡（不低於基礎代謝與每日 1200 大卡）。想減更多請找營養師，不要自己再往下扣。` : '';
   const protein = Math.round(w * (noCut ? 1.6 : goal.protein));

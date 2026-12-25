@@ -10,7 +10,8 @@
     "deploy:firebase": "npm run build && firebase deploy --only hosting,firestore:rules",
     "test": "vitest run",
     "test:unit": "vitest run tests/unit",
-    "sim": "node tests/sim/report.mjs"
+    "sim": "node tests/sim/report.mjs",
+    "test:e2e": "VITE_DATA_SOURCE=local vite build && node tests/e2e/run.mjs"
   },
   "dependencies": {
     "firebase": "^11.10.0",
