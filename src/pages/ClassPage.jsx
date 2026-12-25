@@ -1,7 +1,9 @@
 /* 團課：課表、分類、上課紀錄（可同步打卡與運動消耗） */
 import React, { useState, useEffect } from 'react';
 import { rid } from '../lib/storage.js';
-import { CLASS_SOURCE, STUDIOS, INTENSITY, CLASS_CATS, SCHEDULE, classKcal } from '../data/classes.js';
+import { GYM, TABLE_NOTE, STUDIOS, INTENSITY, CLASS_CATS, classKcal } from '../data/classes.js';
+import { tableFor, latestBefore, monthOf, monthLabel, shiftMonth } from '../lib/timetable.js';
+import { TimetableModal } from '../components/TimetableModal.jsx';
 import { dkey, weekStart, DAYL, todayIdx, hm, toMin } from '../lib/date.js';
 import { GMAP } from '../lib/plan.js';
 import { r1 } from '../lib/food.js';
@@ -11,13 +13,19 @@ export const ICOLOR = Object.fromEntries(INTENSITY.map(i => [i.k, i]));
 export const CCAT = Object.fromEntries(CLASS_CATS.map(c => [c.k, c]));
 export const SNAME = Object.fromEntries(STUDIOS.map(x => [x.k, x.l]));
 
-export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
+export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin, tables, onSaveTable, isAdmin, isLocal }) {
   const now = new Date(), today = dkey(now), ti = todayIdx(), ws = weekStart(now);
   const [day, setDay] = useState(ti), [studio, setStudio] = useState('all'), [cat, setCat] = useState('all');
   const [entry, setEntry] = useState(null), [open, setOpen] = useState(false);
   const dateOf = i => { const x = new Date(ws); x.setDate(ws.getDate() + i); return x; };
   const selDate = dkey(dateOf(day));
-  const list = SCHEDULE.filter(c => c.day === day && (studio === 'all' || c.studio === studio) && (cat === 'all' || c.cat === cat)).sort((a, b) => a.start.localeCompare(b.start));
+  /* 每一天用它自己月份的課表：跨月的那一週，1 號以後就看新的月份；沒有就說沒有，不拿舊的頂替 */
+  const [old, setOld] = useState(false), [upd, setUpd] = useState(false);
+  const month = monthOf(selDate), table = tableFor(month, tables), prev = latestBefore(month, tables), using = table || (old ? prev : null);
+  const classesOn = i => { const t = tableFor(monthOf(dkey(dateOf(i))), tables) || (old ? latestBefore(monthOf(dkey(dateOf(i))), tables) : null); return t ? t.classes.filter(c => c.day === i) : null; };
+  const nowMonth = monthOf(today), nextMonth = shiftMonth(nowMonth, 1), left = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+  const needMonth = !tableFor(nowMonth, tables) ? nowMonth : left <= 7 && !tableFor(nextMonth, tables) ? nextMonth : null;
+  const list = (using ? using.classes : []).filter(c => c.day === day && (studio === 'all' || c.studio === studio) && (cat === 'all' || c.cat === cat)).sort((a, b) => a.start.localeCompare(b.start));
   const logged = (classLog[selDate] && classLog[selDate].items) || [];
   const nowMin = hm(now), nextId = day === ti ? (list.find(c => toMin(c.end) > nowMin) || {}).id : null;
   // 統計
@@ -39,10 +47,19 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
         <div>
           <p className="font-d text-acct font-bold tracking-wide">GROUP CLASS</p>
           <h1 className="font-d text-4xl sm:text-5xl font-extrabold leading-none mt-1">團課</h1>
-          <p className="mt-2 text-sm text-mute">{CLASS_SOURCE.gym}・{CLASS_SOURCE.month}課表（{CLASS_SOURCE.note}）</p>
+          <p className="mt-2 text-sm text-mute">{GYM}・{table ? `${monthLabel(month)}課表（${TABLE_NOTE}）` : `${monthLabel(month)}課表尚未更新`}</p>
         </div>
-        <button onClick={() => start(null)} className="h-11 px-4 rounded-xl border border-line font-semibold flex items-center gap-1.5 hover:border-acc/60"><Icon n="plus" size={16} />手動新增上課紀錄</button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => start(null)} className="h-11 px-4 rounded-xl border border-line font-semibold flex items-center gap-1.5 hover:border-acc/60"><Icon n="plus" size={16} />手動新增上課紀錄</button>
+          <button onClick={() => setUpd(true)} className="h-11 px-4 rounded-xl border border-line font-semibold flex items-center gap-1.5 hover:border-acc/60"><Icon n="pencil" size={15} />更新課表</button>
+        </div>
       </section>
+
+      {needMonth && <section className={`rounded-2xl border p-4 sm:p-5 ${needMonth === nowMonth ? 'border-[#d99a2b] bg-[#ffb020]/10' : 'border-line bg-panel'}`} role="status">
+        <p className="font-bold">{needMonth === nowMonth ? `${monthLabel(needMonth)}課表尚未更新` : `還沒有 ${monthLabel(needMonth)}的課表`}</p>
+        <p className="mt-1 text-sm text-ink/85 leading-relaxed">{needMonth === nowMonth ? `目前最新的是${prev ? ` ${monthLabel(prev.month)}` : '更早的月份'}，時間和教練可能已經換了，去之前請先看館方公告。` : '館方通常在月底最後幾天到 1 號公布。拿到之後按「更新課表」貼上就好。'}</p>
+        <button onClick={() => setUpd(true)} className="mt-3 h-11 px-4 rounded-xl bg-acc text-onacc font-bold">更新 {monthLabel(needMonth)}課表</button>
+      </section>}
 
       <dl className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {[['本週上課', `${thisWeek.length} 堂`], ['本月上課', `${thisMonth.length} 堂`], ['本月時數', `${hours} 小時`], ['本月最常上', fav ? fav[0] : '—']].map(([a, b]) => (
@@ -55,11 +72,11 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
           <div className="hidden sm:flex flex-wrap gap-x-3 gap-y-1 text-xs text-mute">{INTENSITY.map(i => <span key={i.k} className="inline-flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-sm" style={{ background: i.c }} />{i.l}</span>)}</div>
         </div>
         <ol className="grid grid-cols-7 gap-1.5" aria-label="選擇星期">
-          {DAYL.map((l, i) => { const on = i === day, n = SCHEDULE.filter(c => c.day === i).length; return (
+          {DAYL.map((l, i) => { const on = i === day, cs = classesOn(i), n = cs ? cs.length : null; return (
             <li key={l}><button onClick={() => setDay(i)} aria-pressed={on} className={`w-full h-16 rounded-2xl border flex flex-col items-center justify-center ${on ? 'bg-ink text-bg border-ink' : 'bg-bg border-line hover:border-acc/60'} ${i === ti && !on ? 'ring-2 ring-acc/50' : ''}`}>
               <span className={`text-[11px] font-semibold whitespace-nowrap ${on ? 'opacity-80' : 'text-mute'}`}>{l.slice(1)}{i === ti && <span className="hidden sm:inline">・今天</span>}</span>
               <span className="font-d text-xl font-bold leading-none">{dateOf(i).getDate()}</span>
-              <span className={`text-[10px] ${on ? 'opacity-70' : 'text-mute'}`}>{n} 堂</span>
+              <span className={`text-[10px] ${on ? 'opacity-70' : 'text-mute'}`}>{n == null ? '未更新' : `${n} 堂`}</span>
             </button></li>); })}
         </ol>
         <div className="mt-3 flex gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1">
@@ -70,8 +87,14 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
           {chip(cat === 'all', '全部類型', () => setCat('all'))}
           {CLASS_CATS.map(c => chip(cat === c.k, c.l, () => setCat(c.k)))}
         </div>
+        {!table && (
+          <div className="mt-4 rounded-xl border border-dashed border-[#d99a2b] bg-bg p-4 text-sm leading-relaxed">
+            <p className="font-bold text-base">{+month.slice(5)} 月課表尚未更新</p>
+            <p className="mt-1 text-mute">這一天還沒有正式課表，所以不顯示課程。{old && prev ? `下面是 ${monthLabel(prev.month)}的舊課表，只供參考。` : ''}上過的課仍然可以用「手動新增上課紀錄」記下來。</p>
+            {prev && <button onClick={() => setOld(o => !o)} className="mt-2 h-10 px-3 rounded-xl border border-line bg-panel font-semibold">{old ? '收起舊課表' : `看 ${+prev.month.slice(5)} 月的舊課表（僅供參考）`}</button>}
+          </div>)}
         {list.length ? (
-          <ul className="mt-4 grid gap-2">
+          <ul className={`mt-4 grid gap-2 ${table ? '' : 'opacity-75'}`}>
             {list.map(c => {
               const done = logged.some(x => x.classId === c.id), future = selDate > today, isNext = c.id === nextId;
               const live = day === ti && toMin(c.start) <= nowMin && nowMin < toMin(c.end);
@@ -82,6 +105,7 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <b className="text-[15px] leading-snug">{c.en}</b>{c.zh && <span className="text-[15px]">{c.zh}</span>}
+                      {!table && <span className="text-[11px] font-bold px-1.5 rounded border border-[#d99a2b] text-[#9a5b00]">{+using.month.slice(5)} 月舊課表</span>}
                       {live && <span className="text-[11px] font-bold px-1.5 rounded bg-[#e5484d] text-white">上課中</span>}
                       {isNext && !live && <span className="text-[11px] font-bold px-1.5 rounded bg-acc text-onacc">下一堂</span>}
                     </span>
@@ -92,7 +116,7 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
                 </li>);
             })}
           </ul>
-        ) : <p className="mt-6 py-6 text-center text-sm text-mute">這天沒有符合條件的課程。</p>}
+        ) : using ? <p className="mt-6 py-6 text-center text-sm text-mute">這天沒有符合條件的課程。</p> : null}
       </section>
 
       <section className="rounded-2xl border border-line bg-panel p-4 sm:p-6">
@@ -117,7 +141,7 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
         <p className="text-sm text-mute mt-1 mb-4">消耗為 50 分鐘中強度、體重 {w} kg 的估算，實際依投入程度而異。</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {CLASS_CATS.map(c => {
-            const n = SCHEDULE.filter(x => x.cat === c.k).length;
+            const n = ((table || tableFor(nowMonth, tables) || prev || { classes: [] }).classes).filter(x => x.cat === c.k).length;
             return (
               <button key={c.k} onClick={() => { setCat(c.k); setStudio('all'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="text-left rounded-xl border border-line bg-bg p-4 hover:border-acc/60">
                 <div className="flex items-baseline justify-between gap-2"><b className="text-base">{c.l}</b><span className="text-xs text-mute">每週 {n} 堂</span></div>
@@ -129,6 +153,7 @@ export function ClassPage({ user, classLog, onLog, onDelete, onNeedLogin }) {
         </div>
       </section>
 
+      <TimetableModal open={upd} onClose={() => setUpd(false)} tables={tables} thisMonth={nowMonth} startMonth={needMonth || nowMonth} onSave={onSaveTable} user={user} isAdmin={isAdmin} isLocal={isLocal} />
       <LogClassModal open={open} onClose={() => setOpen(false)} entry={entry} user={user} onLog={onLog} />
     </div>
   );

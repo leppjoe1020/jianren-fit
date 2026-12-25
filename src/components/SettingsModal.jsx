@@ -20,6 +20,7 @@ export function SettingsModal({ open, onClose, user, gender, onSave }) {
   const save = async () => {
     setErr('');
     if (!name.trim()) return setErr('請輸入暱稱');
+    if (nut.kcal !== '' && +nut.kcal > 0 && +nut.kcal < 1200) return setErr('每日熱量目標不能低於 1200 大卡。需要更低的飲食計畫請由醫師或營養師安排。');
     const num = v => v === '' || v == null ? null : Math.max(0, Math.round(+v));
     const n = { kcal: num(nut.kcal), protein: num(nut.protein), carbs: num(nut.carbs), fat: num(nut.fat) };
     const hasN = Object.values(n).some(v => v != null);
@@ -74,6 +75,7 @@ export function SettingsModal({ open, onClose, user, gender, onSave }) {
               <div><p className="text-xs text-mute">建議攝取</p><p className="font-d text-xl font-bold text-acct tabular-nums">{t.kcal}</p></div>
             </div>
             <p className="mt-2 text-center text-sm">蛋白質 <b>{t.protein}g</b>・碳水 <b>{t.carbs}g</b>・脂肪 <b>{t.fat}g</b></p>
+            {t.note && <p className="mt-2 text-sm font-semibold text-[#9a5b00] leading-relaxed">{t.note}</p>}
             <button type="button" onClick={apply} className="mt-3 w-full h-11 rounded-xl bg-acc text-onacc font-bold hover:brightness-110">套用為每日營養目標</button>
           </div>
         ) : <p className="text-sm text-mute">填入年齡、身高、體重後就會算出建議值。</p>}

@@ -8,6 +8,7 @@ import { LS } from './lib/storage.js';
 import { api } from './services/api.js';
 import { dkey, weekStart } from './lib/date.js';
 import { addDays } from './engine/time.js';
+import { monthOf, shiftMonth, monthLabel, todayClasses } from './lib/timetable.js';
 import { fromTemplate, defaultDays } from './lib/plan.js';
 import { EMPTY_DAY } from './lib/food.js';
 import { Icon } from './components/ui.jsx';
@@ -69,6 +70,18 @@ function App() {
     const f = () => setToday(dkey(new Date())), t = setInterval(f, 60000);
     document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); };
   }, []);
+  const [tables, setTables] = useState({}), [isAdmin, setIsAdmin] = useState(false);   // 每月團課課表：{ 'YYYY-MM': { rows, source } }
+  useEffect(() => {
+    let on = true; const m = monthOf(today);
+    Promise.all([shiftMonth(m, -1), m, shiftMonth(m, 1)].map(x => api.getTimetable(owner, x).then(t => [x, t]).catch(() => [x, null]))).then(r => { if (on) setTables(Object.fromEntries(r.filter(([, t]) => t))); });
+    api.isAdmin(owner).then(v => { if (on) setIsAdmin(!!v); }).catch(() => {});
+    return () => { on = false; };
+  }, [owner, monthOf(today)]);
+  const onSaveTable = async (month, rows) => {
+    const t = await api.saveTimetable(owner, month, rows); setTables(x => ({ ...x, [month]: t }));
+    setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到你的帳號（只有你看得到）`);
+  };
+  const classTips = useMemo(() => { const n = new Date(); return todayClasses(tables, today, n.getHours() * 60 + n.getMinutes(), ['yoga']).slice(0, 2).map(c => `${c.start} ${c.zh || c.en}`); }, [tables, today, tab]);
   const coachRef = useRef(coach); coachRef.current = coach;
   const setPrefs = fn => { const next = typeof fn === 'function' ? fn(coachRef.current || {}) : fn; coachRef.current = next; setCoach(next); Promise.resolve(api.saveCoach(owner, JSON.parse(JSON.stringify(next)))).catch(() => setToast('設定沒存成功，請檢查網路')); };
   const coachInput = useMemo(() => ({ today, gender, body: (user && user.body) || {}, nutrition: (user && user.nutrition) || null, logs, checkins, classLog, meals: days, schedule, prefs: coach, day: coach.day && coach.day.date === today ? coach.day : {} }), [today, gender, user, logs, checkins, classLog, days, schedule, coach]);
@@ -194,7 +207,7 @@ function App() {
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {tab === 'overview' && (
           <div className="grid gap-6">
-            <TodayCard input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />
+            <TodayCard classTips={classTips} input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />
             <CheckinBar user={user} checkins={checkins} schedule={schedule} onSave={onSave} onOpenCal={() => setCalOpen(true)} onNeedLogin={() => setAuthOpen(true)}
               onSettings={() => setSetOpen(true)} board={board} boardState={boardState} onOpenBoard={() => setBoardOpen(true)}
               todayFood={days[dkey(new Date())]} onFood={() => go('food')} />
@@ -202,7 +215,7 @@ function App() {
           </div>)}
         {tab === 'food' && <FoodPage user={user} days={days} loadDay={loadDay} saveDay={saveDay} checkins={checkins} prefs={foodPrefs} savePrefs={savePrefs}
           onSettings={() => setSetOpen(true)} onNeedLogin={() => setAuthOpen(true)} toast={setToast} />}
-        {tab === 'classes' && <ClassPage user={user} classLog={classLog} onLog={onLogClass} onDelete={onDelClass} onNeedLogin={() => setAuthOpen(true)} />}
+        {tab === 'classes' && <ClassPage user={user} classLog={classLog} onLog={onLogClass} onDelete={onDelClass} onNeedLogin={() => setAuthOpen(true)} tables={tables} onSaveTable={onSaveTable} isAdmin={isAdmin} isLocal={api.mode === 'local'} />}
         {PAGES[tab] && <GroupPage id={tab} gender={gender} logs={logs} onLog={onLog} onDelLog={onDelLog} />}
         {tab === 'docs' && (dev ? <Docs /> : <div className="rounded-2xl border border-line bg-panel p-8 max-w-xl"><h1 className="text-2xl font-bold">找不到這個頁面</h1><button onClick={() => go('overview')} className="mt-4 h-11 px-4 rounded-xl bg-acc text-onacc font-bold">回到總覽</button></div>)}
       </main>

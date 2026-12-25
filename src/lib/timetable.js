@@ -31,7 +31,8 @@ export const aiPrompt = month => `這是成吉思汗健身俱樂部林口館 ${m
 有氧|一|19:00|19:50|BODYCOMBAT|戰鬥有氧|Rich|23|中`;
 
 /* ---- 解析 ---- */
-const half = t => t.replace(/[\uFF01-\uFF5E]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ').replace(/[–—−～〜~至到]/g, '-').replace(/[｜│┃]/g, '|');
+const half = t => t.replace(/[０-９Ａ-Ｚａ-ｚ：？－．＆]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ').replace(/[｜│┃]/g, '|')
+  .replace(/(\d)\s*[-–—−～〜~至到]\s*(?=\d)/g, '$1-');                      // 只動數字、英文、冒號和時間中間的連字號；課名、教練裡的標點原樣保留
 const DAYS = [/^(週|星期|禮拜)?\s*一$|^mon/i, /^(週|星期|禮拜)?\s*二$|^tue/i, /^(週|星期|禮拜)?\s*三$|^wed/i, /^(週|星期|禮拜)?\s*四$|^thu/i, /^(週|星期|禮拜)?\s*五$|^fri/i, /^(週|星期|禮拜)?\s*六$|^sat/i, /^(週|星期|禮拜)?\s*(日|天)$|^sun/i];
 const dayOf = t => { const x = (t || '').trim().replace(/\(.*?\)/g, '').trim(); const i = DAYS.findIndex(r => r.test(x)); return i < 0 ? null : i; };
 const studioOf = t => /飛輪|spin|cycl/i.test(t || '') ? 'spin' : /格鬥|拳|mma|combat room/i.test(t || '') ? 'mma' : /有氧|aero|瑜珈教室/i.test(t || '') ? 'aero' : null;
@@ -64,7 +65,8 @@ function finish(r, prev) {
 /* 吃兩種格式：①「|」、Tab 或逗號分欄（AI 轉出來的）②一行一堂的一般文字（前面有「週一」「有氧教室」這種標題行） */
 export function parseTimetable(text, prev = []) {
   const rows = [], skipped = []; let day = null, studio = null;
-  for (const raw of half(String(text || '')).split(/\r?\n/)) {
+  for (const raw0 of String(text || '').split(/\r?\n/)) {
+    const raw = raw0.includes('|') ? half(raw0.replace(/｜/g, '\u0001')).replace(/\u0001/g, '｜') : half(raw0);   // 課名本身可能有全形「｜」（例：懸吊課｜炸裂肥油），已用半形分欄時要保留
     const line = raw.replace(/^[\s*•>-]+(?=\S)/, '').replace(/^```.*$/, '').trim(); if (!line) continue;
     const cells = (line.includes('|') ? line.replace(/^\||\|$/g, '').split('|') : line.includes('\t') ? line.split('\t') : line.split(',')).map(c => c.trim());
     if (cells.length >= 5 && /教室|星期|開始/.test(line) && !/\d{1,2}[:.]?\d{2}/.test(line)) continue;                 // 標題列
