@@ -28,6 +28,13 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['month', 'rows', 'updatedAt'])
         && request.resource.data.rows is list && request.resource.data.rows.size() <= 300;
     }
+    // 福岡家族之旅：不用登入，知道連結（鑰匙）的人都能看、能改。
+    // 把「在這裡貼上鑰匙」換成連結 # 後面那串，只在 Firebase 主控台填，不要存進 Git。
+    match /trips/{key}/{col}/{id} {
+      allow read, delete: if key == '在這裡貼上鑰匙';
+      allow create, update: if key == '在這裡貼上鑰匙'
+        && col in ['trips', 'items', 'buys', 'exps', 'todos'] && request.resource.data.keys().size() <= 25;
+    }
     // 動作資料庫（若改放 Firestore）：所有人可讀，只能從後台寫入
     match /exercises/{id} {
       allow read: if true;
