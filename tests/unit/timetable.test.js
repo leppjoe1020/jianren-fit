@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTimetable, checkRows, diffRows, tableFor, latestBefore, shiftMonth, monthLabel, aiPrompt, cleanRow, todayClasses, guessCat } from '../../src/lib/timetable.js';
+import { parseTimetable, checkRows, diffRows, tableFor, latestBefore, needUpdate, studioNames, shiftMonth, monthLabel, aiPrompt, cleanRow, todayClasses, guessCat } from '../../src/lib/timetable.js';
 import { BUILTIN, toClass, CLASS_CATS, classKcal } from '../../src/data/classes.js';
 
 const dec = BUILTIN['2026-12'];
@@ -7,8 +7,23 @@ const ZH = ['一', '二', '三', '四', '五', '六', '日'], ST = { aero: '有�
 const asText = rows => rows.map(r => [ST[r.studio], ZH[r.day], r.start, r.end, r.en, r.zh, r.coach, r.cap || '', IN[r.intensity]].join('|')).join('\n');
 
 describe('月份：舊課表不會被當成新的', () => {
-  it('一月沒有資料就是沒有', () => { expect(tableFor('2026-12').rows.length).toBe(dec.length); expect(tableFor('2027-01')).toBeNull(); expect(latestBefore('2027-01').month).toBe('2026-12'); expect(todayClasses({}, '2027-01-04', 0)).toEqual([]); });
-  it('有存就用存的；存過的十二月可以蓋掉內建的', () => { const t = { '2027-01': { rows: dec.slice(0, 5), source: 'shared' } }; expect(tableFor('2027-01', t).classes).toHaveLength(5); expect(latestBefore('2027-02', t).month).toBe('2027-01'); expect(tableFor('2026-12', { '2026-12': { rows: dec.slice(0, 3) } }).classes).toHaveLength(3); });
+  it('二月沒有資料就是沒有', () => { expect(tableFor('2026-12').rows.length).toBe(dec.length); expect(tableFor('2027-02')).toBeNull(); expect(latestBefore('2027-01').month).toBe('2026-12'); expect(todayClasses({}, '2027-02-04', 0)).toEqual([]); });
+  it('一月只公布飛輪格鬥：有的照給，有氧那間要說缺，十二月的有氧一堂都不會混進來', () => {
+    const t = tableFor('2027-01'); expect(t.covered).toEqual(['spin', 'mma']); expect(t.missing).toEqual(['aero']); expect(t.rows).toHaveLength(21); expect(t.rows.some(r => r.studio === 'aero')).toBe(false);
+    for (let d = 1; d <= 31; d++) { const day = `2027-01-${String(d).padStart(2, '0')}`; expect(todayClasses({}, day, 0).every(c => c.studio !== 'aero')).toBe(true); }
+    expect(todayClasses({}, '2027-01-04', 0)).toEqual([]);                                                  // 一月的週一沒有飛輪（十二月有「超級飛輪車」）
+    expect(todayClasses({}, '2027-01-06', 0).map(c => `${c.start} ${c.name} ${c.coach}`)).toEqual(['19:00 來騎就瘦 力維', '20:00 享瘦減脂飛輪 小范', '20:00 基礎拳擊 旭寬', '21:00 基礎踢擊 旭寬']);
+  });
+  it('貼上有氧那一張，就和內建的飛輪格鬥合成完整的一月；自己存過的那間優先', () => {
+    const aero = dec.filter(r => r.studio === 'aero').slice(0, 5), t = { '2027-01': { rows: aero, source: 'shared' } }, m = tableFor('2027-01', t); expect(m.missing).toEqual([]); expect(m.classes).toHaveLength(26);
+    const spin = [{ ...dec.find(r => r.studio === 'spin'), coach: '改過' }], u = tableFor('2027-01', { '2027-01': { rows: spin } }); expect(u.rows.filter(r => r.studio === 'spin')).toEqual(spin); expect(u.rows.filter(r => r.studio === 'mma')).toHaveLength(9);
+  });
+  it('「之前最近一份」每間教室各自找：二月要比對時，有氧用十二月、飛輪用一月', () => { const p = latestBefore('2027-02'); expect(p.of).toEqual({ aero: '2026-12', spin: '2027-01', mma: '2027-01' }); expect(p.rows.filter(r => r.studio === 'spin')).toHaveLength(12); expect(p.rows.filter(r => r.studio === 'aero')).toHaveLength(dec.filter(r => r.studio === 'aero').length); });
+  it('什麼時候提醒更新：缺哪個月、哪幾間', () => {
+    expect(needUpdate('2026-12-20')).toBeNull(); expect(needUpdate('2026-12-29')).toEqual({ month: '2027-01', missing: ['aero'], late: false }); expect(needUpdate('2027-01-01')).toEqual({ month: '2027-01', missing: ['aero'], late: true }); expect(needUpdate('2027-02-01')).toEqual({ month: '2027-02', missing: ['aero', 'spin', 'mma'], late: true });
+    const aero = { rows: dec.filter(r => r.studio === 'aero') }; expect(needUpdate('2027-01-05', { '2027-01': aero })).toBeNull(); expect(needUpdate('2027-01-25', { '2027-01': aero }).month).toBe('2027-02'); expect(studioNames(['aero', 'mma'])).toBe('有氧、格鬥');
+  });
+  it('存檔資料裡有壞掉的列，略過不當機', () => { expect(tableFor('2027-03', { '2027-03': { rows: [null, {}, { studio: 'aero', day: 0, start: '9點', end: '10:00', en: 'A' }, { studio: 'aero', day: 0, start: '09:00', end: '09:50', en: 'A' }] } }).rows).toHaveLength(1); expect(tableFor('2027-03', { '2027-03': { rows: 'x' } })).toBeNull(); });
   it('跨年月份計算', () => { expect(shiftMonth('2026-12', 1)).toBe('2027-01'); expect(shiftMonth('2027-01', -1)).toBe('2026-12'); expect(monthLabel('2027-01')).toBe('2027 年 1 月'); });
 });
 describe('貼上解析', () => {
@@ -36,7 +51,7 @@ describe('校對', () => {
     expect(checkRows([{ studio: 'aero', day: 0, start: '19:00', end: '19:50', en: 'A', zh: '' }, { studio: 'aero', day: 0, start: '19:30', end: '20:20', en: 'B', zh: '' }]).warns[0].t).toContain('重疊');
     const w = checkRows(dec.filter(r => r.studio === 'aero'), dec).warns.map(x => x.t).join(); expect(w).toContain('飛輪'); expect(w).toContain('格鬥'); expect(checkRows(dec.slice(0, 20), dec).warns.some(x => x.t.includes('少貼'))).toBe(true);
   });
-  it('內建的十二月課表本身沒有錯誤', () => { const c = checkRows(dec, []); expect(c.errors).toEqual([]); expect(c.warns).toEqual([]); });
+  it('內建的十二月、一月課表本身沒有錯誤', () => { for (const m of Object.keys(BUILTIN)) { const c = checkRows(BUILTIN[m], []); expect(c.errors).toEqual([]); expect(c.warns).toEqual([]); } });
   it('和上個月的差異', () => { const next = dec.slice(1).map((r, i) => i === 0 ? { ...r, coach: '新教練' } : i === 1 ? { ...r, en: '新課', zh: '' } : r).concat({ ...dec[0], start: '07:00', end: '07:50' }); const d = diffRows(dec, next); expect(d.added).toHaveLength(1); expect(d.removed).toHaveLength(1); expect(d.changed.map(c => c.what).sort()).toEqual(['換教練', '換課'].sort()); });
   it('存檔前清掉多餘欄位', () => { expect(Object.keys(cleanRow({ ...dec[0], ask: ['x'], foo: 1 })).sort()).toEqual(['cap', 'cat', 'coach', 'day', 'en', 'end', 'intensity', 'start', 'studio', 'zh']); });
   it('每堂課都有分類、肌群、合理的消耗', () => { for (const c of dec.map(toClass)) { expect(CLASS_CATS.some(k => k.k === c.cat)).toBe(true); expect(c.muscles.length).toBeGreaterThan(0); const k = classKcal(c.cat, c.intensity, c.minutes, 65); expect(k).toBeGreaterThan(80); expect(k).toBeLessThan(700); } });

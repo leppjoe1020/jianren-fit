@@ -9,6 +9,7 @@ import { api } from './services/api.js';
 import { dkey, weekStart } from './lib/date.js';
 import { addDays } from './engine/time.js';
 import { monthOf, shiftMonth, monthLabel, todayClasses } from './lib/timetable.js';
+import { codeIn, decodeTable } from './lib/share.js';
 import { fromTemplate, suggestDays as suggest } from './lib/plan.js';
 import { EMPTY_DAY } from './lib/food.js';
 import { Icon } from './components/ui.jsx';
@@ -19,6 +20,7 @@ import { BoardModal } from './components/Board.jsx';
 import { SettingsModal } from './components/SettingsModal.jsx';
 import { AuthModal } from './components/AuthModal.jsx';
 import { CalendarModal } from './components/CalendarModal.jsx';
+import { ImportModal } from './components/TimetableModal.jsx';
 import { FoodPage } from './pages/FoodPage.jsx';
 import { ClassPage } from './pages/ClassPage.jsx';
 import { GroupPage } from './pages/GroupPage.jsx';
@@ -28,10 +30,12 @@ import { Docs } from './pages/Docs.jsx';
 /* 開發者模式：網址含 ?dev=1 或 #dev、以開發者信箱登入，或在頁尾版本號連點 5 下 */
 const DEV_EMAILS = ['dev@jianren.fit'];
 
+const readClock = () => { const d = new Date(); return { today: dkey(d), nowMin: d.getHours() * 60 + d.getMinutes() }; };
+
 /* ---------------- App ---------------- */
 const TABS = [['overview', '今日處方'], ['food', '食物分析'], ['chest', '胸部'], ['back', '背部'], ['legs', '腿部'], ['shoulders', '肩部'], ['core', '腹部核心'], ['biceps', '二頭肌'], ['triceps', '三頭肌'], ['kettlebell', '壺鈴'], ['cardio', '有氧與恢復'], ['classes', '團課']];
 const READY = TABS.map(t => t[0]);
-const readHash = () => { const h = (location.hash || '').slice(1); return h === 'docs' || h === 'dev' ? 'docs' : TABS.some(t => t[0] === h) ? h : 'overview'; };
+const readHash = () => { const h = (location.hash || '').slice(1); return h.startsWith('tt=') ? 'classes' : h === 'docs' || h === 'dev' ? 'docs' : TABS.some(t => t[0] === h) ? h : 'overview'; };
 
 function App() {
   const [user, setUser] = useState(null);
@@ -53,7 +57,7 @@ function App() {
   const taps = useRef([]);
   const tabsRef = useRef(null), stripRef = useRef(null);
   const owner = user ? user.uid : 'local';
-  const [today, setToday] = useState(() => dkey(new Date()));
+  const [clock, setClock] = useState(readClock), today = clock.today;      // 日期與「幾點幾分」一起走，課表的「下一堂」才不會停在剛打開的時候
   const [coach, setCoach] = useState({});                       // 教練偏好與當天狀態
   /* 沒存過排程時顯示哪個範本：原本就有紀錄的人維持原來的預設（男 5 練、女 4 練），不因改版而變；全新使用者從 3 練全身開始 */
   const hasHistory = Object.keys(checkins).length > 0 || Object.values(logs).some(l => (l || []).length > 0);
@@ -77,8 +81,8 @@ function App() {
   }, [owner, authReady, tryN]);
   const okToWrite = () => { if (ready === owner && !loadErr) return true; setToast('紀錄還沒讀完，先別修改，請重新整理再試'); return false; };
   useEffect(() => {                                              // 放著過夜、隔天再打開：日期要跟著換
-    const f = () => setToday(dkey(new Date())), t = setInterval(f, 60000);
-    document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); };
+    const f = () => setClock(c => { const n = readClock(); return n.today === c.today && n.nowMin === c.nowMin ? c : n; }), t = setInterval(f, 20000), E = ['visibilitychange', 'pageshow', 'focus'];
+    E.forEach(e => (e === 'visibilitychange' ? document : window).addEventListener(e, f)); return () => { clearInterval(t); E.forEach(e => (e === 'visibilitychange' ? document : window).removeEventListener(e, f)); };
   }, []);
   const [tables, setTables] = useState({}), [isAdmin, setIsAdmin] = useState(false);   // 每月團課課表：{ 'YYYY-MM': { rows, source } }
   useEffect(() => {
@@ -90,9 +94,16 @@ function App() {
   }, [owner, authReady, monthOf(today)]);
   const onSaveTable = async (month, rows) => {
     const t = await api.saveTimetable(owner, month, rows); setTables(x => ({ ...x, [month]: t }));
-    setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到你的帳號（只有你看得到）`);
+    setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到${user ? '你的帳號（只有你看得到）' : '這支手機'}`);
+    return t;
   };
-  const classTips = useMemo(() => { const n = new Date(); return todayClasses(tables, today, n.getHours() * 60 + n.getMinutes(), ['yoga']).slice(0, 2).map(c => `${c.start} ${c.zh || c.en}`); }, [tables, today, tab]);
+  /* 同事傳來的課表連結（#tt=…）：解開、給人看過再存；網址馬上換掉，重新整理才不會一直跳出來 */
+  const [incoming, setIncoming] = useState(null);
+  useEffect(() => {
+    const f = () => { const c = codeIn(location.hash); if (!c) return; try { history.replaceState(null, '', location.pathname + '#classes'); } catch (e) {} decodeTable(c).then(setIncoming).catch(e => setIncoming({ error: e.message })); };
+    f(); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f);
+  }, []);
+  const classTips = useMemo(() => { return todayClasses(tables, today, clock.nowMin, ['yoga']).slice(0, 2).map(c => `${c.start} ${c.zh || c.en}`); }, [tables, clock]);
   const coachRef = useRef(coach); coachRef.current = coach;
   const setPrefs = fn => { if (!okToWrite()) return; const next = typeof fn === 'function' ? fn(coachRef.current || {}) : fn; coachRef.current = next; setCoach(next); Promise.resolve(api.saveCoach(owner, JSON.parse(JSON.stringify(next)))).catch(() => setToast('設定沒存成功，請檢查網路')); };
   const coachInput = useMemo(() => ({ today, gender, body: (user && user.body) || {}, nutrition: (user && user.nutrition) || null, logs, checkins, classLog, meals: days, schedule, prefs: coach, day: coach.day && coach.day.date === today ? coach.day : {} }), [today, gender, user, logs, checkins, classLog, days, schedule, coach]);
@@ -234,7 +245,7 @@ function App() {
           </div>)}
         {tab === 'food' && <FoodPage user={user} days={days} loadDay={loadDay} saveDay={saveDay} checkins={checkins} prefs={foodPrefs} savePrefs={savePrefs}
           onSettings={() => setSetOpen(true)} onNeedLogin={() => setAuthOpen(true)} toast={setToast} />}
-        {tab === 'classes' && <ClassPage user={user} classLog={classLog} onLog={onLogClass} onDelete={onDelClass} onNeedLogin={() => setAuthOpen(true)} tables={tables} onSaveTable={onSaveTable} isAdmin={isAdmin} isLocal={api.mode === 'local'} />}
+        {tab === 'classes' && <ClassPage user={user} classLog={classLog} onLog={onLogClass} onDelete={onDelClass} onNeedLogin={() => setAuthOpen(true)} tables={tables} onSaveTable={onSaveTable} isAdmin={isAdmin} isLocal={api.mode === 'local'} clock={clock} />}
         {PAGES[tab] && <GroupPage id={tab} gender={gender} logs={logs} onLog={onLog} onDelLog={onDelLog} />}
         {tab === 'docs' && (dev ? <Docs /> : <div className="rounded-2xl border border-line bg-panel p-8 max-w-xl"><h1 className="text-2xl font-bold">找不到這個頁面</h1><button onClick={() => go('overview')} className="mt-4 h-11 px-4 rounded-xl bg-acc text-onacc font-bold">回到總覽</button></div>)}
       </main>
@@ -246,6 +257,7 @@ function App() {
       <SettingsModal open={setOpen} onClose={() => setSetOpen(false)} user={user} gender={gender} onSave={onSaveSettings} />
       <BoardModal open={boardOpen} onClose={() => setBoardOpen(false)} user={user} board={board} />
       <CalendarModal open={calOpen} onClose={() => setCalOpen(false)} checkins={checkins} onDelete={async d => setCheckins(await api.deleteCheckin(user.uid, d))} />
+      {incoming && authReady && <ImportModal data={incoming} tables={tables} onSave={onSaveTable} onClose={() => { setIncoming(null); go('classes'); }} />}
       {toast && <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 h-12 rounded-full bg-acc text-onacc font-bold flex items-center gap-2 shadow-2xl whitespace-nowrap"><Icon n="check" size={18} />{toast}</div>}
     </div>
   );
