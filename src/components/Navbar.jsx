@@ -44,8 +44,8 @@ export function Navbar({ user, gender, setGender, onLogin, onLogout, onSettings,
             )}
           </div>
         ) : (
-          <button onClick={onLogin} className="flex items-center gap-1.5 h-10 px-3 sm:px-4 rounded-full bg-ink text-bg font-semibold text-sm hover:opacity-90">
-            <Icon n="login" size={16} /><span className="hidden sm:inline">登入／註冊</span><span className="sm:hidden">登入</span>
+          <button onClick={onLogin} className="shrink-0 flex items-center gap-1.5 h-10 px-3 sm:px-4 rounded-full bg-ink text-bg font-semibold text-sm hover:opacity-90">
+            <Icon n="login" size={16} /><span className="hidden sm:inline">登入／註冊</span><span className="sm:hidden whitespace-nowrap">登入</span>
           </button>
         )}
       </div>

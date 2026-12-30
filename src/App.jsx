@@ -9,10 +9,11 @@ import { api } from './services/api.js';
 import { dkey, weekStart } from './lib/date.js';
 import { addDays } from './engine/time.js';
 import { monthOf, shiftMonth, monthLabel, todayClasses } from './lib/timetable.js';
+import { guestData, adoptGuest } from './lib/adopt.js';
 import { codeIn, decodeTable } from './lib/share.js';
 import { fromTemplate, suggestDays as suggest } from './lib/plan.js';
 import { EMPTY_DAY } from './lib/food.js';
-import { Icon } from './components/ui.jsx';
+import { Icon, Modal } from './components/ui.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { CheckinBar } from './components/CheckinBar.jsx';
 import { TodayCard, TodayWait } from './components/TodayCard.jsx';
@@ -38,43 +39,47 @@ const READY = TABS.map(t => t[0]);
 const readHash = () => { const h = (location.hash || '').slice(1); return h.startsWith('tt=') ? 'classes' : h === 'docs' || h === 'dev' ? 'docs' : TABS.some(t => t[0] === h) ? h : 'overview'; };
 
 function App() {
-  const [user, setUser] = useState(null);
-  const [gender, setGenderS] = useState(() => LS.get('fit.gender', 'male'));
+  /* 上次登入的人和紀錄先從這支手機拿，畫面不用等網路；雲端的回來再換上 */
+  const [boot] = useState(() => (api.peek && api.peek()) || {}), D0 = boot.data || {};
+  const [user, setUser] = useState(boot.user || null);
+  const [gender, setGenderS] = useState(() => (boot.user && boot.user.gender) || LS.get('fit.gender', 'male'));
   const [tab, setTab] = useState(readHash);
-  const [checkins, setCheckins] = useState({});
-  const [saved, setSaved] = useState(null);
+  const [checkins, setCheckins] = useState(D0.checkins || {});
+  const [saved, setSaved] = useState(D0.saved || null);
   const [authOpen, setAuthOpen] = useState(false), [calOpen, setCalOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false), [boardOpen, setBoardOpen] = useState(false);
   const [board, setBoard] = useState([]), [boardState, setBoardState] = useState('idle');
   const [ckUid, setCkUid] = useState(null);   // 打卡資料已載入的帳號（避免還沒載入就用 0 天覆蓋健人榜）
   const boardSig = useRef('');
   const [days, setDays] = useState({}), [foodPrefs, setFoodPrefs] = useState({ favorites: [], recent: [] });
-  const [classLog, setClassLog] = useState({});
+  const [classLog, setClassLog] = useState(D0.classLog || {});
   const [toast, setToast] = useState('');
-  const [logs, setLogs] = useState({});
+  const [logs, setLogs] = useState(D0.logs || {});
   const [devFlag, setDevFlag] = useState(() => { try { if (/[?&]dev=1/.test(location.search) || location.hash === '#dev') LS.set('fit.dev', true); } catch (e) {} return LS.get('fit.dev', false); });
   const dev = devFlag || !!(user && DEV_EMAILS.includes(user.email));
   const taps = useRef([]);
   const tabsRef = useRef(null), stripRef = useRef(null);
   const owner = user ? user.uid : 'local';
   const [clock, setClock] = useState(readClock), today = clock.today;      // 日期與「幾點幾分」一起走，課表的「下一堂」才不會停在剛打開的時候
-  const [coach, setCoach] = useState({});                       // 教練偏好與當天狀態
+  const [coach, setCoach] = useState(D0.coach || {});                       // 教練偏好與當天狀態
   /* 沒存過排程時顯示哪個範本：原本就有紀錄的人維持原來的預設（男 5 練、女 4 練），不因改版而變；全新使用者從 3 練全身開始 */
   const hasHistory = Object.keys(checkins).length > 0 || Object.values(logs).some(l => (l || []).length > 0);
   const tplDays = coach.tpl || (hasHistory ? (gender === 'female' ? 4 : 5) : 3);
   const schedule = useMemo(() => saved || fromTemplate(gender, tplDays), [saved, gender, tplDays]);
   const suggestDays = suggest(checkins, logs, today);            // 依最近 4 週實際頻率，只當建議
-  const [authReady, setAuthReady] = useState(false), [ready, setReady] = useState(null), [loadErr, setLoadErr] = useState(false), [tryN, setTryN] = useState(0);
+  const [authReady, setAuthReady] = useState(!!boot.user), [ready, setReady] = useState(boot.data ? boot.user.uid : null), [loadErr, setLoadErr] = useState(false), [tryN, setTryN] = useState(0);
 
-  useEffect(() => { api.current().then(u => { if (u) { setUser(u); if (u.gender) setGenderS(u.gender); } }).catch(() => setToast('帳號資料讀取失敗，請檢查網路後重新整理')).finally(() => setAuthReady(true)); }, []);
+  useEffect(() => { api.current().then(u => { if (u) { setUser(u); if (u.gender) setGenderS(u.gender); } else if (boot.user) setUser(null); }).catch(() => setToast('帳號資料讀取失敗，請檢查網路後重新整理')).finally(() => setAuthReady(true)); }, []);
+  const [net, setNet] = useState({ pending: 0, offline: false, err: '' });
+  useEffect(() => (api.onStatus ? api.onStatus(setNet) : undefined), []);
   /* 一次讀齊處方要用的紀錄。任何一項讀失敗就標記 loadErr：不開處方、也不允許會覆蓋舊資料的動作 */
   useEffect(() => {
     if (!authReady) return;
-    let on = true; setReady(null); setLoadErr(false); setCkUid(null);
+    let on = true; if (ready !== owner) setReady(null); setLoadErr(false); setCkUid(null);   // 已經有手機副本就不清畫面，背後更新
     Promise.allSettled([api.getSchedule(owner), api.listLogs(owner), user ? api.listCheckins(owner) : {}, api.listClassLog(owner), api.getCoach(owner)]).then(([sc, lg, ck, cl, co]) => {
       if (!on) return;
       setSaved(sc.value || null); setLogs(lg.value || {}); setCheckins(ck.value || {}); setClassLog(cl.value || {}); setCoach(co.value || {});
-      if (user && ck.status === 'fulfilled') setCkUid(owner);
+      if (user && ck.status === 'fulfilled' && (!api.isFresh || api.isFresh(owner, 'checkins'))) setCkUid(owner);   // 副本可能不是最新的天數，不拿去更新健人榜
       setLoadErr([sc, lg, ck, cl, co].some(x => x.status === 'rejected')); setReady(owner);
     });
     return () => { on = false; };
@@ -94,7 +99,7 @@ function App() {
   }, [owner, authReady, monthOf(today)]);
   const onSaveTable = async (month, rows) => {
     const t = await api.saveTimetable(owner, month, rows); setTables(x => ({ ...x, [month]: t }));
-    setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到${user ? '你的帳號（只有你看得到）' : '這支手機'}`);
+    setToast(t.source === 'shared' ? `${monthLabel(month)}課表已更新` : `${monthLabel(month)}課表已存到${user && t.source !== 'device' ? '你的帳號（只有你看得到）' : '這支手機'}`);
     return t;
   };
   /* 同事傳來的課表連結（#tt=…）：解開、給人看過再存；網址馬上換掉，重新整理才不會一直跳出來 */
@@ -217,12 +222,23 @@ function App() {
     const now = Date.now(); taps.current = [...taps.current.filter(t => now - t < 3000), now];
     if (taps.current.length >= 5) { taps.current = []; const v = !devFlag; setDevFlag(v); LS.set('fit.dev', v); setToast(v ? '開發者模式已開啟' : '開發者模式已關閉'); if (!v && tab === 'docs') go('overview'); }
   };
-  const onAuthed = u => { setUser(u); setAuthOpen(false); if (u.gender) setGenderS(u.gender); setToast(`歡迎，${u.displayName}`); };
+  /* 沒登入時記的東西：新註冊直接帶進去；登入舊帳號先問，因為手機可能是別人借用的 */
+  const [guest, setGuest] = useState(null);
+  const adopt = async uid => {
+    try { const n = await adoptGuest(api, uid); setGuest(null); setTryN(x => x + 1); if (n) setToast(`剛才記的 ${n} 筆已放進你的帳號`); return true; }
+    catch (e) { if (guestData().total) setGuest(g => ({ uid, ...guestData(), ...(g || {}), err: '現在讀不到帳號，紀錄還在這支手機，等有網路再放。' })); return false; }
+  };
+  const onAuthed = async (u, isNew) => {
+    const g = guestData();
+    if (isNew && (g.total || g.schedule || g.coach)) await adopt(u.uid); else if (g.total) setGuest({ uid: u.uid, ...g });
+    setUser(u); setAuthOpen(false); if (u.gender) setGenderS(u.gender); if (!g.total) setToast(`歡迎，${u.displayName}`);
+  };
 
   return (
     <div className="min-h-screen">
       <Navbar user={user} gender={gender} setGender={setGender} dev={dev} onLogin={() => setAuthOpen(true)} onSettings={() => setSetOpen(true)}
-        onLogout={async () => { await api.signOut(); setUser(null); setToast('已登出'); }} />
+        onLogout={async () => { const left = await api.signOut(); setUser(null); setToast(left ? `已登出。還有 ${left} 筆沒上傳，同帳號在這支手機登入會補傳` : '已登出'); }} />
+      {user && (net.pending > 0 || net.offline) && <p role="status" data-sync className="border-b border-line bg-[#ffb020]/10 px-4 py-2 text-center text-[13px] font-semibold text-[#9a5b00]">{net.err && !net.offline ? `${net.pending} 筆上傳失敗，紀錄還在這支手機（${net.err}）` : net.pending ? `${net.pending} 筆已存在這支手機，有網路就會上傳` : '目前沒網路，照樣可以記，會先存在這支手機'}</p>}
       <nav ref={tabsRef} className="sticky top-16 z-30 border-b border-line bg-bg/95 backdrop-blur" aria-label="肌群分頁">
         <div ref={stripRef} className="tabfade lg:[mask-image:none] lg:[-webkit-mask-image:none] mx-auto max-w-6xl px-2 sm:px-4 flex gap-0.5 overflow-x-auto overscroll-x-contain snap-x scroll-px-4 no-scrollbar touch-pan-x">
           {TABS.map(([id, l]) => (
@@ -257,6 +273,11 @@ function App() {
       <SettingsModal open={setOpen} onClose={() => setSetOpen(false)} user={user} gender={gender} onSave={onSaveSettings} />
       <BoardModal open={boardOpen} onClose={() => setBoardOpen(false)} user={user} board={board} />
       <CalendarModal open={calOpen} onClose={() => setCalOpen(false)} checkins={checkins} onDelete={async d => setCheckins(await api.deleteCheckin(user.uid, d))} />
+      {guest && user && <Modal open onClose={() => setGuest(null)} title="要把剛才記的放進帳號嗎？">
+        <p className="text-[15px] leading-relaxed">這支手機有沒登入時記的{[guest.nLifts && `重量 ${guest.nLifts} 筆`, guest.nClass && `團課 ${guest.nClass} 堂`, guest.nMeals && `飲食 ${guest.nMeals} 天`].filter(Boolean).join('、')}。放進「{user.displayName}」後就不會不見，帳號裡原本的紀錄不會被改。</p>
+        {guest.err && <p role="alert" className="mt-2 text-sm font-semibold text-[#c2343a]">{guest.err}</p>}
+        <div className="mt-4 grid gap-2"><button onClick={() => adopt(guest.uid)} className="h-12 rounded-xl bg-acc text-onacc font-bold">放進我的帳號</button><button onClick={() => setGuest(null)} className="h-12 rounded-xl border border-line font-semibold">先不要（留在這支手機）</button></div>
+      </Modal>}
       {incoming && authReady && <ImportModal data={incoming} tables={tables} onSave={onSaveTable} onClose={() => { setIncoming(null); go('classes'); }} />}
       {toast && <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-5 h-12 rounded-full bg-acc text-onacc font-bold flex items-center gap-2 shadow-2xl whitespace-nowrap"><Icon n="check" size={18} />{toast}</div>}
     </div>
