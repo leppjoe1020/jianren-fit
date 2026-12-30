@@ -7,6 +7,7 @@ import { dkey, DAYL } from '../lib/date.js';
 import { GMAP } from '../lib/plan.js';
 import { Icon, Modal } from './ui.jsx';
 import { SetLogger } from './SetLogger.jsx';
+import { listDrafts, dropDraft, draftEntry } from '../lib/draft.js';
 import { WhyModal } from './WhyModal.jsx';
 
 const BADGE = { up: ['加重', 'bg-acc text-onacc'], reps: ['加次數', 'bg-acc/20 text-acct'], hold: ['維持', 'bg-panel2 text-ink'], down: ['退一級', 'bg-panel2 text-ink'], deload: ['減量', 'bg-panel2 text-ink'],
@@ -30,11 +31,11 @@ export function TodayWait({ failed, onRetry }) {
     </section>);
 }
 
-export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog, onDelLog, onFinish, onNeedLogin, go, onDays, planDays, classTips = [] }) {
+export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog, onDelLog, onFinish, onNeedLogin, go, onDays, planDays, classTips = [], owner = 'local' }) {
   const today = input.today, p = useMemo(() => safeCoach(input), [input]);
-  const [openId, setOpenId] = useState(null), [swapFor, setSwapFor] = useState(null), [why, setWhy] = useState(false), [pain, setPain] = useState(false), [more, setMore] = useState(false);
+  const [openId, setOpenId] = useState(() => (listDrafts(owner).find(d => d.date === today) || {}).id || null), [swapFor, setSwapFor] = useState(null), [why, setWhy] = useState(false), [pain, setPain] = useState(false), [more, setMore] = useState(false);
   const listRef = useRef(null);
-  useEffect(() => { setOpenId(null); }, [today]);
+  const day0 = useRef(today); useEffect(() => { if (day0.current !== today) { day0.current = today; setOpenId(null); } }, [today]);
   if (!p) return <section className="rounded-2xl border border-line bg-panel p-6"><h1 className="text-xl font-bold">今天的處方暫時算不出來</h1><p className="mt-1 text-sm text-mute">打卡、紀錄與各肌群的菜單都照常可用；重新整理後再試一次。</p></section>;
   const day = input.day || {}, setDay = patch => setPrefs(c => ({ ...c, day: { ...(c.day && c.day.date === today ? c.day : {}), date: today, ...patch } }));
   const todayLog = id => (logs[id] || []).find(e => e.date === today);
@@ -44,7 +45,10 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
   const used = [...new Set([...p.why.map(w => w.rule), ...p.items.map(i => i.rule)])];
   const isNew = !prefs.asked && p.S.totalStrength < 3;
   const save = (it, e) => onLog(it.id, { date: today, ...e, ...(p.deload || p.energy === 'low' ? { light: true } : {}) }).then(() => { const rest = work.filter(i => i.id !== it.id && !todayLog(i.id)); setOpenId(rest.length ? rest[0].id : null); });
-  const finish = () => { if (!user) return onNeedLogin(); const gs = [...new Set(loggedAny.map(id => META[id].g))]; onFinish(gs.length ? gs : p.groups, `今日處方 ${nDone}/${work.length}`); };
+  const finish = async () => {
+    if (!user) return onNeedLogin(); const extra = [];
+    try { for (const d of listDrafts(owner)) { const e = d.date === today && META[d.id] && draftEntry(d); if (e) { await onLog(d.id, { date: today, ...e }); dropDraft(owner, today, d.id); extra.push(d.id); } } } catch (e) { return; }   // 點過組數但沒按存的，打卡前一起存；存不進去就先不打卡，草稿還在
+    setOpenId(null); const nDone = work.filter(i => todayLog(i.id) || extra.includes(i.id)).length, gs = [...new Set([...loggedAny, ...extra].map(id => META[id].g))]; onFinish(gs.length ? gs : p.groups, `今日處方 ${nDone}/${work.length}`); };
   const nextTxt = p.next && `下次重訓大約是${p.next.in === 1 ? '明天' : `${+p.next.date.slice(5, 7)}/${+p.next.date.slice(8)}（${DAYL[(new Date(p.next.date + 'T12:00:00').getDay() + 6) % 7]}）`}：${p.next.title}`;
   const top = (
     <div className="flex items-start justify-between gap-3">
@@ -132,7 +136,7 @@ export function TodayCard({ input, prefs, setPrefs, logs, checkins, user, onLog,
                       <button onClick={() => go(META[it.id].g === 'back' && it.id === 'home-pullup' ? 'cardio' : META[it.id].g, it.id)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="play" size={13} />看動作</button>
                       {!done && !it.warm && <button onClick={() => setSwapFor(it)} className="h-10 px-3 rounded-xl border border-line text-sm font-semibold inline-flex items-center gap-1"><Icon n="swap" size={14} />換一個</button>}
                     </div>
-                    {open && <SetLogger key={it.id + (done ? done.updatedAt : '')} item={it} saved={done} onSave={e => save(it, e)} onDelete={() => { onDelLog(it.id, today); setOpenId(null); }} />}
+                    {open && <SetLogger key={it.id + (done ? done.updatedAt : '')} item={it} owner={owner} date={today} light={!!(p.deload || p.energy === 'low')} saved={done} onSave={e => save(it, e)} onDelete={() => { onDelLog(it.id, today); setOpenId(null); }} />}
                     </div>
                   </div>
                 </div>

@@ -2,32 +2,50 @@
  * 每月課表：貼上文字 → 解析 → 檢查 → 和上個月比較
  * 儲存的資料列：{ studio, day(0=週一), start, end, en, zh, coach, cap, intensity, cat }
  * ===================================================================== */
-import { BUILTIN, toClass } from '../data/classes.js';
+import { BUILTIN, STUDIOS, toClass } from '../data/classes.js';
 
+const T = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const monthOf = d => d.slice(0, 7);
 export const monthLabel = m => `${+m.slice(0, 4)} 年 ${+m.slice(5, 7)} 月`;
 export const shiftMonth = (m, n) => { const i = +m.slice(0, 4) * 12 + (+m.slice(5, 7) - 1) + n; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`; };
-/* 指定月份的課表；沒有就回傳 null，絕不拿別的月份頂替 */
+const okRow = r => r && typeof r === 'object' && T.test(r.start || '') && T.test(r.end || '') && r.day >= 0 && r.day <= 6 && !!(r.en || r.zh) && STUDIO_KEYS.includes(r.studio);   // 壞掉的列略過，不讓整頁當掉
+export const STUDIO_KEYS = STUDIOS.map(x => x.k);
+export const studioNames = ks => STUDIOS.filter(x => ks.includes(x.k)).map(x => x.l.replace('教室', '')).join('、');
+/* 指定月份的課表；沒有就回傳 null，絕不拿別的月份頂替。
+ * 以「教室」為單位合併：自己（或共用）存過的那間優先，其他間用內建的；covered＝這個月有資料的教室、missing＝還沒公布的教室 */
 export function tableFor(month, tables = {}) {
-  const t = tables[month]; if (t && t.rows && t.rows.length) return { month, rows: t.rows, source: t.source || 'mine', classes: t.rows.map(toClass) };
-  if (BUILTIN[month]) return { month, rows: BUILTIN[month], source: 'builtin', classes: BUILTIN[month].map(toClass) };
-  return null;
+  const t = tables[month], mine = t && Array.isArray(t.rows) ? t.rows.filter(okRow) : [], own = new Set(mine.map(r => r.studio));
+  const rows = sortRows([...mine, ...(BUILTIN[month] || []).filter(r => !own.has(r.studio))]); if (!rows.length) return null;
+  const covered = STUDIO_KEYS.filter(k => rows.some(r => r.studio === k));
+  return { month, rows, source: mine.length ? t.source || 'mine' : 'builtin', classes: rows.map(toClass), covered, missing: STUDIO_KEYS.filter(k => !covered.includes(k)) };
 }
+/* 之前最近一份：每間教室各找最近有資料的月份（有氧可能是 12 月、飛輪是 1 月）；of＝每間教室用的是哪個月 */
 export function latestBefore(month, tables = {}) {
-  const ms = [...new Set([...Object.keys(BUILTIN), ...Object.keys(tables).filter(m => tables[m] && (tables[m].rows || []).length)])].filter(m => m < month).sort();
-  return ms.length ? tableFor(ms[ms.length - 1], tables) : null;
+  const ms = [...new Set([...Object.keys(BUILTIN), ...Object.keys(tables)])].filter(m => m < month).sort().reverse().map(m => tableFor(m, tables)).filter(Boolean);
+  const of = {}, rows = [];
+  for (const k of STUDIO_KEYS) { const t = ms.find(x => x.covered.includes(k)); if (t) { of[k] = t.month; rows.push(...t.rows.filter(r => r.studio === k)); } }
+  if (!rows.length) return null;
+  const sorted = sortRows(rows); return { month: Object.values(of).sort().pop(), of, rows: sorted, source: 'old', classes: sorted.map(toClass) };
+}
+/* 哪個月、哪幾間教室該更新了：這個月缺的先補；月底最後 7 天開始提醒下個月 */
+export function needUpdate(today, tables = {}) {
+  const now = monthOf(today), gap = m => { const t = tableFor(m, tables); return t ? t.missing : STUDIO_KEYS; }, cur = gap(now); if (cur.length) return { month: now, missing: cur, late: true };
+  const last = new Date(+now.slice(0, 4), +now.slice(5, 7), 0).getDate(), next = shiftMonth(now, 1), nx = gap(next);
+  return last - +today.slice(8) <= 7 && nx.length ? { month: next, missing: nx, late: false } : null;
 }
 
-export const aiPrompt = month => `這是成吉思汗健身俱樂部林口館 ${monthLabel(month)} 的團課課表照片（有氧、飛輪、格鬥教室）。請把每一堂課轉成一行，用「|」分隔，依序是：
+export const aiPrompt = (month, studios = STUDIO_KEYS) => `這是成吉思汗健身俱樂部林口館 ${monthLabel(month)} 的團課課表照片（${studioNames(studios)}教室）。請把每一堂課轉成一行，用「|」分隔，依序是：
 教室|星期|開始|結束|英文課名|中文課名|教練|人數上限|強度
 
 規則：
 1. 教室只寫「有氧」「飛輪」「格鬥」；星期只寫一、二、三、四、五、六、日；時間用 24 小時制，例如 19:00。
 2. 強度看圖例的顏色，只寫「入門」「低」「中」「高」；照片上沒有的欄位留空白，但「|」要保留。
 3. 看不清楚的字寫「?」，不要猜。
-4. 每一堂都要列出來，不要省略；只輸出資料，不要加任何說明。
+4. 第一行先寫圖片標題上的月份，格式是「月份|數字」。
+5. 每一堂都要列出來，不要省略；只輸出資料，不要加任何說明。
 
 範例：
+月份|${+month.slice(5, 7)}
 有氧|一|19:00|19:50|BODYCOMBAT|戰鬥有氧|Rich|23|中`;
 
 /* ---- 解析 ---- */
@@ -64,10 +82,11 @@ function finish(r, prev) {
 
 /* 吃兩種格式：①「|」、Tab 或逗號分欄（AI 轉出來的）②一行一堂的一般文字（前面有「週一」「有氧教室」這種標題行） */
 export function parseTimetable(text, prev = []) {
-  const rows = [], skipped = []; let day = null, studio = null;
+  const rows = [], skipped = []; let day = null, studio = null, monthNo = null;
   for (const raw0 of String(text || '').split(/\r?\n/)) {
     const raw = raw0.includes('|') ? half(raw0.replace(/｜/g, '\u0001')).replace(/\u0001/g, '｜') : half(raw0);   // 課名本身可能有全形「｜」（例：懸吊課｜炸裂肥油），已用半形分欄時要保留
     const line = raw.replace(/^[\s*•>-]+(?=\S)/, '').replace(/^```.*$/, '').trim(); if (!line) continue;
+    const mo = line.replace(/^\||\|$/g, '').trim().match(/^(?:圖片)?月份\s*[|:]?\s*(?:20\d\d\s*[年./-]\s*)?(\d{1,2})\s*月?份?$/); if (mo && +mo[1] >= 1 && +mo[1] <= 12) { monthNo = +mo[1]; continue; }
     const cells = (line.includes('|') ? line.replace(/^\||\|$/g, '').split('|') : line.includes('\t') ? line.split('\t') : line.split(',')).map(c => c.trim());
     if (cells.length >= 5 && /教室|星期|開始/.test(line) && !/\d{1,2}[:.]?\d{2}/.test(line)) continue;                 // 標題列
     if (/^[|\s:-]+$/.test(line)) continue;                                                                                   // Markdown 分隔線
@@ -92,13 +111,13 @@ export function parseTimetable(text, prev = []) {
   }
   const seen = new Set(), out = [];
   for (const r of rows) { const k = [r.studio, r.day, r.start, key(r)].join(); if (!seen.has(k)) { seen.add(k); out.push(r); } }
-  return { rows: sortRows(out), skipped };
+  return { rows: sortRows(out), skipped, monthNo };
 }
 const ORDER = { aero: 0, spin: 1, mma: 2 };
 export const sortRows = rs => [...rs].sort((a, b) => a.day - b.day || a.start.localeCompare(b.start) || ORDER[a.studio] - ORDER[b.studio]);
 
 /* ---- 檢查 ---- */
-const T = /^([01]\d|2[0-3]):[0-5]\d$/, min = t => +t.slice(0, 2) * 60 + +t.slice(3);
+const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
 export function checkRows(rows, prev = []) {
   const errors = [], warns = [];
   rows.forEach((r, i) => {

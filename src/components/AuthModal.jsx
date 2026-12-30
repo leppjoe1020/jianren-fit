@@ -8,7 +8,7 @@ export function AuthModal({ open, onClose, onAuthed }) {
   const [f, setF] = useState({ name: '', email: '', password: '' });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (open) { setErr(''); setF(x => ({ ...x, password: '' })); } }, [open]);
-  const run = async fn => { setBusy(true); setErr(''); try { onAuthed(await fn()); } catch (x) { setErr(x.message); } setBusy(false); };
+  const run = async fn => { setBusy(true); setErr(''); try { await onAuthed(await fn(), mode === 'signup'); } catch (x) { setErr(x.message); } setBusy(false); };
   const submit = e => { e.preventDefault(); run(() => mode === 'login' ? api.signIn(f) : api.signUp(f)); };
   const inp = 'w-full h-11 rounded-xl bg-bg border border-line pl-10 pr-3 text-base focus:outline-none focus:border-acc';
   return (
@@ -29,7 +29,7 @@ export function AuthModal({ open, onClose, onAuthed }) {
         <button disabled={busy} className="h-11 rounded-xl bg-acc text-onacc font-bold hover:brightness-110 disabled:opacity-50">{mode === 'login' ? '登入' : '建立帳號並登入'}</button>
       </form>
       {mode === 'login' && <p className="mt-3 text-sm text-mute text-center">還沒有帳號？<button onClick={() => { setMode('signup'); setErr(''); }} className="text-acct font-semibold hover:underline">免費註冊</button></p>}
-      {api.guestEnabled && <button onClick={() => run(api.signInGuest)} disabled={busy} className="mt-2 w-full h-10 text-sm text-mute hover:text-ink">先以訪客身分試用</button>}
+      {api.guestEnabled && <button onClick={() => run(() => api.signInGuest())} disabled={busy} className="mt-2 w-full h-10 text-sm text-mute hover:text-ink">先以訪客身分試用</button>}
       {api.mode === 'local' && <p className="mt-3 text-xs text-mute leading-relaxed border-t border-line pt-3">預覽模式：帳號與紀錄只存在這台裝置的瀏覽器。正式上線改接 Firebase 後即可跨裝置同步。</p>}
     </Modal>
   );

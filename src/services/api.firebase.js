@@ -49,11 +49,14 @@ async function profile(u, extra = {}) {
 }
 const isLocal = uid => !uid || uid === 'local';
 const listLogs = async uid => isLocal(uid) ? localApi.listLogs('local') : Object.fromEntries((await getDocs(collection(db, 'users', uid, 'lifts'))).docs.map(d => [d.id, d.data().entries || []]));
+const stamp = v => (v && v.updatedAt) || Date.now();                     // 離線時記的，保留當時的時間，之後才分得出誰比較新
 const listCheckins = async uid => Object.fromEntries((await getDocs(collection(db, 'users', uid, 'checkins'))).docs.map(d => [d.id, d.data()]));
 
 export const api = {
   mode: 'firebase',
   guestEnabled: import.meta.env.VITE_ALLOW_GUEST === 'true',   // 需先在 Firebase 啟用「匿名」登入
+  /* 只問「這支手機登入的是誰」，不連網；沒訊號時也答得出來 */
+  authUid: () => new Promise(res => { const off = onAuthStateChanged(auth, u => { off(); res(u ? u.uid : null); }); }),
   current: () => new Promise((res, rej) => { const off = onAuthStateChanged(auth, async u => { off(); try { res(u ? await profile(u) : null); } catch (e) { rej(e); } }); }),
   signUp: wrap(async ({ name, email, password }) => {
     if (!name.trim()) throw new Error('請輸入暱稱');
@@ -67,26 +70,29 @@ export const api = {
   updateProfile: (uid, patch) => setDoc(doc(db, 'users', uid), patch, { merge: true }),
 
   listCheckins,
-  async saveCheckin(uid, date, data) {
+  /* quiet：離線層用，寫完不必整批重讀一次 */
+  async saveCheckin(uid, date, data, quiet) {
     const ref = doc(db, 'users', uid, 'checkins', date), old = await getDoc(ref);
-    await setDoc(ref, { ...data, date, updatedAt: Date.now(), ...(old.exists() ? {} : { createdAt: Date.now() }) }, { merge: true });
-    return listCheckins(uid);
+    await setDoc(ref, { ...data, date, updatedAt: stamp(data), ...(old.exists() ? {} : { createdAt: stamp(data) }) }, { merge: true });
+    if (!quiet) return listCheckins(uid);
   },
-  async deleteCheckin(uid, date) { await deleteDoc(doc(db, 'users', uid, 'checkins', date)); return listCheckins(uid); },
+  async getCheckin(uid, date) { const s = await getDoc(doc(db, 'users', uid, 'checkins', date)); return s.exists() ? s.data() : null; },
+  async deleteCheckin(uid, date, quiet) { await deleteDoc(doc(db, 'users', uid, 'checkins', date)); if (!quiet) return listCheckins(uid); },
 
   listLogs,
-  async saveLog(uid, exId, entry) {
+  async saveLog(uid, exId, entry, quiet) {
     if (isLocal(uid)) return localApi.saveLog('local', exId, entry);
-    const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [];
-    const entries = [{ ...entry, updatedAt: Date.now() }, ...cur.filter(e => e.date !== entry.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
+    const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [], at = stamp(entry);
+    if (quiet && cur.some(e => e.date === entry.date && (e.updatedAt || 0) > at)) return;      // 晚到的補傳，不蓋掉別支手機後來改的
+    const entries = [{ ...entry, updatedAt: at }, ...cur.filter(e => e.date !== entry.date)].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 60);
     await setDoc(ref, { entries });
-    return listLogs(uid);
+    if (!quiet) return listLogs(uid);
   },
-  async deleteLog(uid, exId, date) {
+  async deleteLog(uid, exId, date, quiet) {
     if (isLocal(uid)) return localApi.deleteLog('local', exId, date);
     const ref = doc(db, 'users', uid, 'lifts', exId), cur = (await getDoc(ref)).data()?.entries || [];
     await setDoc(ref, { entries: cur.filter(e => e.date !== date) });
-    return listLogs(uid);
+    if (!quiet) return listLogs(uid);
   },
 
   // 健人榜：leaderboard/{uid} 只放暱稱與打卡天數，登入的使用者都能讀，只能寫自己那筆
@@ -108,7 +114,7 @@ export const api = {
   },
   async saveDay(uid, date, data) {
     if (isLocal(uid)) return localApi.saveDay('local', date, data);
-    const v = { ...data, date, updatedAt: Date.now() };
+    const v = { ...data, date, updatedAt: stamp(data) };
     await setDoc(doc(db, 'users', uid, 'meals', date), v); return v;
   },
   async getFoodPrefs(uid) {
@@ -123,11 +129,12 @@ export const api = {
     const snap = await getDocs(collection(db, 'users', uid, 'classlog'));
     return Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
   },
-  async saveClassDay(uid, date, data) {
+  async getClassDay(uid, date) { if (isLocal(uid)) return (await localApi.listClassLog('local'))[date] || null; const s = await getDoc(doc(db, 'users', uid, 'classlog', date)); return s.exists() ? s.data() : null; },
+  async saveClassDay(uid, date, data, quiet) {
     if (isLocal(uid)) return localApi.saveClassDay('local', date, data);
     const ref = doc(db, 'users', uid, 'classlog', date);
-    if (data && data.items && data.items.length) await setDoc(ref, { ...data, date, updatedAt: Date.now() }); else await deleteDoc(ref);
-    return this.listClassLog(uid);
+    if (data && data.items && data.items.length) await setDoc(ref, { ...data, date, updatedAt: stamp(data) }); else await deleteDoc(ref);
+    if (!quiet) return this.listClassLog(uid);
   },
 
   // 教練偏好：users/{uid}/prefs/coach（現有安全規則就能用）
@@ -140,7 +147,7 @@ export const api = {
   // 每月團課課表：全站共用 timetables/{YYYY-MM}（只有 admins 裡的帳號能寫）；沒有權限時存成自己的 users/{uid}/prefs/timetable_YYYY-MM
   async isAdmin(uid) { if (isLocal(uid)) return false; try { return (await getDoc(doc(db, 'admins', uid))).exists(); } catch (e) { return false; } },
   async getTimetable(uid, month) {
-    const read = async (ref, source) => { try { const s = await getDoc(ref); return s.exists() ? { ...s.data(), source } : null; } catch (e) { return null; } };   // 規則還沒更新時讀不到，不影響其他功能
+    const read = async (ref, source) => { try { const s = await getDoc(ref); return s.exists() ? { ...s.data(), source } : null; } catch (e) { if (e.code === 'permission-denied') return null; throw e; } };   // 規則還沒更新時讀不到，不影響其他功能；沒網路就丟出去，由離線層改用手機裡的副本
     const shared = await read(doc(db, 'timetables', month), 'shared');
     const mine = isLocal(uid) ? await localApi.getTimetable('local', month) : await read(doc(db, 'users', uid, 'prefs', 'timetable_' + month), 'mine');
     if (shared && mine) return (mine.updatedAt || 0) > (shared.updatedAt || 0) ? { ...mine, source: 'mine' } : shared;

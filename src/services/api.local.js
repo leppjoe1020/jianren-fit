@@ -12,6 +12,7 @@ const EMAIL_RE = /^\S+@\S+\.\S+$/;
 export const api = {
   mode: 'local',
   guestEnabled: true,
+  async authUid() { return LS.get('fit.session', null); },
   async current() { const id = LS.get('fit.session', null), us = LS.get('fit.users', {}); return id && us[id] ? pub(us[id]) : null; },
   async signUp({ name, email, password }) {
     email = email.trim().toLowerCase();
@@ -44,6 +45,7 @@ export const api = {
     all[date] = { ...all[date], ...data, date, createdAt: (all[date] && all[date].createdAt) || now, updatedAt: now };
     LS.set(`fit.${uid}.checkins`, all); return { ...all };
   },
+  async getCheckin(uid, date) { return LS.get(`fit.${uid}.checkins`, {})[date] || null; },
   async deleteCheckin(uid, date) { const all = LS.get(`fit.${uid}.checkins`, {}); delete all[date]; LS.set(`fit.${uid}.checkins`, all); return { ...all }; },
 
   // 訓練紀錄：每個動作一串 [{ date, kg, reps, updatedAt }]，新到舊、同一天覆寫
@@ -71,6 +73,7 @@ export const api = {
 
   // 團課紀錄：每天一筆 { items: [{ id, classId, name, cat, studio, intensity, minutes, kcal, coach, time, note, ts }] }
   async listClassLog(uid) { return LS.get(`fit.${uid}.classlog`, {}); },
+  async getClassDay(uid, date) { return LS.get(`fit.${uid}.classlog`, {})[date] || null; },
   async saveClassDay(uid, date, data) {
     const all = LS.get(`fit.${uid}.classlog`, {});
     if (data && data.items && data.items.length) all[date] = { ...data, date, updatedAt: Date.now() }; else delete all[date];
