@@ -1,20 +1,21 @@
 /* 組間休息計時器 */
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { pad } from '../lib/date.js';
 import { restSeconds, beep } from '../lib/timer.js';
 import { Icon } from './ui.jsx';
 
 /* kick：數字每加 1 就重新開始倒數（做完一組自動計時） */
-export function RestTimer({ label, title = '組間休息', kick = 0 }) {
+export function RestTimer({ label, title = '組間休息', kick = 0, resume = null, onEnd }) {
   const total = restSeconds(label);
-  const [end, setEnd] = useState(null), [left, setLeft] = useState(total), [done, setDone] = useState(false), [paused, setPaused] = useState(null);
-  useEffect(() => { setEnd(null); setPaused(null); setDone(false); setLeft(total); }, [total]);
+  const [end, setEnd] = useState(resume && resume > Date.now() ? resume : null), [left, setLeft] = useState(resume && resume > Date.now() ? (resume - Date.now()) / 1000 : total), [done, setDone] = useState(false), [paused, setPaused] = useState(null);
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } setEnd(null); setPaused(null); setDone(false); setLeft(total); }, [total]);
   useEffect(() => {
     if (!end) return;
     const id = setInterval(() => { const l = (end - Date.now()) / 1000; if (l <= 0) { setLeft(0); setEnd(null); setDone(true); beep(); } else setLeft(l); }, 200);
     return () => clearInterval(id);
   }, [end]);
-  useEffect(() => { if (kick > 0) { setDone(false); setPaused(null); setLeft(total); setEnd(Date.now() + total * 1000); } }, [kick]);
+  useEffect(() => { if (kick > 0) { setDone(false); setPaused(null); setLeft(total); const t = Date.now() + total * 1000; setEnd(t); if (onEnd) onEnd(t); } }, [kick]);
   const running = !!end;
   const press = () => {
     if (done) { setDone(false); setLeft(total); return; }

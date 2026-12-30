@@ -1,16 +1,21 @@
 /* 處方卡裡的記錄區：點一下＝做完一組（自動開始休息計時），次數不同再用＋－調整 */
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Icon } from './ui.jsx';
 import { RestTimer } from './RestTimer.jsx';
+import { getDraft, putDraft, dropDraft } from '../lib/draft.js';
 
 const RIR = [['0', '沒力了'], ['1', '1 下'], ['2', '2 下'], ['3', '3 下以上']];
-export function SetLogger({ item, saved, onSave, onDelete }) {
+export function SetLogger({ item, saved, onSave, onDelete, owner, date, light }) {
+  const [d0] = useState(() => getDraft(owner, date, item.id));                 // 上次做到一半的
   const bw = item.kgText.startsWith('自體重');
-  const [kg, setKg] = useState(String(saved ? saved.kg : item.kg ?? ''));
-  const [sets, setSets] = useState(() => saved && saved.rl ? saved.rl.map(r => ({ r, done: true })) : saved ? [{ r: saved.reps, done: true }] : Array.from({ length: item.sets }, () => ({ r: item.reps, done: false })));
-  const [cur, setCur] = useState(0), [rir, setRir] = useState(saved && saved.rir != null ? String(Math.min(3, saved.rir)) : null);
+  const [kg, setKg] = useState(d0 ? String(d0.kg) : String(saved ? saved.kg : item.kg ?? ''));
+  const [sets, setSets] = useState(() => d0 ? d0.sets : saved && saved.rl ? saved.rl.map(r => ({ r, done: true })) : saved ? [{ r: saved.reps, done: true }] : Array.from({ length: item.sets }, () => ({ r: item.reps, done: false })));
+  const [cur, setCur] = useState(d0 ? Math.min(d0.cur || 0, d0.sets.length - 1) : 0), [rir, setRir] = useState(d0 ? d0.rir ?? null : saved && saved.rir != null ? String(Math.min(3, saved.rir)) : null);
   const [busy, setBusy] = useState(false), [err, setErr] = useState(''), [kick, setKick] = useState(0);
   const nDone = sets.filter(s => s.done).length;
+  const [end, setEnd] = useState(d0 ? d0.end || null : null), touched = useRef(!!d0), gone = useRef(false), mounted = useRef(false);
+  useEffect(() => { if (!mounted.current) { mounted.current = true; return; } touched.current = true; }, [kg, sets, rir]);
+  useEffect(() => { if (touched.current && !gone.current) putDraft(owner, date, item.id, { kg, sets, cur, rir, end, light }); }, [kg, sets, cur, rir, end]);
   const tap = i => {
     const on = !sets[i].done;
     setSets(a => a.map((s, j) => j === i ? { ...s, done: on } : s)); setCur(i);
@@ -23,7 +28,7 @@ export function SetLogger({ item, saved, onSave, onDelete }) {
     if (!(k >= 0)) return setErr(bw ? '沒有外加重量請填 0' : '請填重量');
     setBusy(true);
     const e = { kg: k, reps: Math.max(...rl), sets: rl.length, rl }; if (rir != null) e.rir = +rir;
-    try { await onSave(e); } catch (x) { setErr('儲存失敗：' + (x && x.message ? x.message : '請稍後再試')); setBusy(false); }
+    try { gone.current = true; await onSave(e); dropDraft(owner, date, item.id); } catch (x) { gone.current = false; setErr('儲存失敗：' + (x && x.message ? x.message : '請稍後再試')); setBusy(false); }
   };
   return (
     <div className="mt-3 rounded-xl border border-line bg-bg p-3 sm:p-4 grid gap-3" data-logger={item.id}>
@@ -31,7 +36,7 @@ export function SetLogger({ item, saved, onSave, onDelete }) {
         <label className="text-xs text-mute">{bw ? '外加重量（沒有填 0）' : item.load === 'db' ? '單手重量 kg' : item.kgNote === '含槓' ? '總重 kg（含槓）' : '重量 kg'}
           <input className="mt-1 w-full h-12 rounded-xl bg-panel border border-line px-3 font-d text-xl font-bold text-ink tabular-nums focus:outline-none focus:border-acc" type="number" inputMode="decimal" step="0.5" min="0" value={kg} onChange={e => setKg(e.target.value)} aria-label={`${item.name} 重量`} />
         </label>
-        <div className="self-end"><RestTimer label={item.rest} kick={kick} /></div>
+        <div className="self-end"><RestTimer label={item.rest} kick={kick} resume={end} onEnd={setEnd} /></div>
       </div>
       <div>
         <p className="text-xs text-mute mb-1.5">做完一組就點一下{item.side ? '（次數為每側）' : ''}</p>
@@ -56,7 +61,7 @@ export function SetLogger({ item, saved, onSave, onDelete }) {
       {err && <p role="alert" className="text-sm font-semibold text-[#c2343a]">{err}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={save} disabled={busy} className="flex-1 h-12 rounded-xl bg-acc text-onacc font-bold hover:brightness-110 disabled:opacity-60">{busy ? '儲存中…' : saved ? '更新紀錄' : nDone && nDone < sets.length ? `存下 ${nDone} 組` : '全部做完，存起來'}</button>
-        {saved && <button type="button" onClick={onDelete} className="h-12 px-3 rounded-xl border border-line text-mute" aria-label="刪除今天的紀錄"><Icon n="trash" size={16} /></button>}
+        {saved && <button type="button" onClick={() => { gone.current = true; dropDraft(owner, date, item.id); onDelete(); }} className="h-12 px-3 rounded-xl border border-line text-mute" aria-label="刪除今天的紀錄"><Icon n="trash" size={16} /></button>}
       </div>
     </div>
   );

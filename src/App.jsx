@@ -9,6 +9,7 @@ import { api } from './services/api.js';
 import { dkey, weekStart } from './lib/date.js';
 import { addDays } from './engine/time.js';
 import { monthOf, shiftMonth, monthLabel, todayClasses } from './lib/timetable.js';
+import { listDrafts, dropDraft, draftEntry } from './lib/draft.js';
 import { guestData, adoptGuest } from './lib/adopt.js';
 import { codeIn, decodeTable } from './lib/share.js';
 import { fromTemplate, suggestDays as suggest } from './lib/plan.js';
@@ -84,6 +85,13 @@ function App() {
     });
     return () => { on = false; };
   }, [owner, authReady, tryN]);
+  /* 前幾天點了組數卻沒按存的：補到當天。那天已經有紀錄就不動它 */
+  useEffect(() => {
+    if (ready !== owner || loadErr) return;
+    (async () => { const done = []; let all = null;
+      for (const d of listDrafts(owner)) { if (d.date >= today) continue; const e = EX[d.id] && !(logs[d.id] || []).some(x => x.date === d.date) && draftEntry(d); if (e) { all = await api.saveLog(owner, d.id, { date: d.date, ...e }); done.push(d); } dropDraft(owner, d.date, d.id); }
+      if (all) { setLogs(all); setToast(`${+done[0].date.slice(5, 7)}/${+done[0].date.slice(8)} 忘了存的 ${done.length} 個動作，已幫你補上`); } })().catch(() => {});
+  }, [ready, owner, loadErr, today]);
   const okToWrite = () => { if (ready === owner && !loadErr) return true; setToast('紀錄還沒讀完，先別修改，請重新整理再試'); return false; };
   useEffect(() => {                                              // 放著過夜、隔天再打開：日期要跟著換
     const f = () => setClock(c => { const n = readClock(); return n.today === c.today && n.nowMin === c.nowMin ? c : n; }), t = setInterval(f, 20000), E = ['visibilitychange', 'pageshow', 'focus'];
@@ -253,7 +261,7 @@ function App() {
       <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {tab === 'overview' && (
           <div className="grid gap-6">
-            {ready !== owner ? <TodayWait /> : loadErr ? <TodayWait failed onRetry={() => setTryN(n => n + 1)} /> : <TodayCard classTips={classTips} input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />}
+            {ready !== owner ? <TodayWait /> : loadErr ? <TodayWait failed onRetry={() => setTryN(n => n + 1)} /> : <TodayCard key={owner} owner={owner} classTips={classTips} input={coachInput} prefs={coach} setPrefs={setPrefs} logs={logs} checkins={checkins} user={user} onLog={onLog} onDelLog={onDelLog} onFinish={onFinish} onNeedLogin={() => setAuthOpen(true)} go={go} onDays={onDays} planDays={Object.values(schedule.days).filter(d => d.some(k => k !== 'cardio' && k !== 'classes')).length} />}
             <CheckinBar user={user} checkins={checkins} schedule={schedule} onSave={onSave} onOpenCal={() => setCalOpen(true)} onNeedLogin={() => setAuthOpen(true)}
               onSettings={() => setSetOpen(true)} board={board} boardState={boardState} onOpenBoard={() => setBoardOpen(true)}
               todayFood={days[dkey(new Date())]} onFood={() => go('food')} />
