@@ -1,4 +1,4 @@
-import { BASE, TAGS, SRC } from './data.js';
+import { BASE, TAGS, SRC, PH, PR } from './data.js';
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,6 +48,11 @@ const gm = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURICo
 const go = q => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
 const picks = x => (x.pick || []).map(i => (x.o || [])[i]).filter(Boolean);
 const places = x => x.o?.length ? picks(x).map(o => ({ n: o.n, q: o.q || o.n, w: o.w })) : [{ n: x.t, q: x.q || x.t, w: '' }];
+const pics = t => (PR.find(r => r[0].test(t)) || [, ''])[1].split(' ').filter(Boolean);
+const pu = (k, w) => { const n = encodeURIComponent(PH[k][1]); return `https://upload.wikimedia.org/wikipedia/commons/thumb/${PH[k][0][0]}/${PH[k][0]}/${n}/${w}px-${n}` };
+const gi = q => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(q);
+const strip = (t, q) => { const L = pics(t), s = L.slice(0, 3); if (/\d-\d+-\d/.test(q)) { if (!/^入住/.test(t)) return ''; q = t.replace(/^入住\s*/, '') } return L.length ? `<div class="ph n${s.length}">${s.map((k, i) => `<button data-a="pic" data-t="${esc(t)}" data-q="${esc(q)}" data-i="${i}" aria-label="放大照片：${esc(PH[k][2])}"><img src="${pu(k, s.length > 1 ? 330 : 500)}" alt="" loading="lazy" onerror="picErr(this)">${/示意/.test(PH[k][2]) ? '<i>示意</i>' : ''}${i === 2 && L.length > 3 ? `<i class="m">+${L.length - 3}</i>` : ''}</button>`).join('')}</div>` : `<a class="gi" target="_blank" rel="noopener" href="${esc(gi(q))}">看照片（Google）</a>` };
+window.picErr = m => { if (m.dataset.r) return m.closest('button').classList.add('bad'); m.dataset.r = 1; setTimeout(() => m.src = m.src + '?r=1', 2500) };
 const undecided = d => items(d).filter(x => x.o?.length && !picks(x).length).length;
 const money = (n, c) => (c === 'TWD' ? 'NT$' : '¥') + Math.round(n).toLocaleString('en-US');
 
@@ -59,9 +64,9 @@ function stop(x, cur) {
   const ps = picks(x), decided = x.o?.length && ps.length, fold = decided && closedOps[x.id] !== false, buys = mine('buys').filter(b => b.item === x.id), pl = places(x);
   const ops = (x.o || []).map((o, i) => {
     const on = (x.pick || []).includes(i); if (fold && !on) return '';
-    return `<button class="op ${tag && !(o.g || []).includes(tag) ? 'dim' : ''}" id="op-${x.id}-${i}" data-a="pick" data-id="${x.id}" data-i="${i}" aria-pressed="${on}"><b>${'ABCDEFGH'[i]}　${esc(o.n)}</b><span>${esc(o.s)}</span>${o.g?.length ? `<span class="h">${o.g.map(g => '#' + esc(g)).join(' ')}</span>` : ''}${o.w ? `<span class="wn">${esc(o.w)}</span>` : ''}</button>`;
+    return `<div class="oc ${tag && !(o.g || []).includes(tag) ? 'dim' : ''} ${on ? 'on' : ''}"><button class="op" id="op-${x.id}-${i}" data-a="pick" data-id="${x.id}" data-i="${i}" aria-pressed="${on}"><b>${'ABCDEFGH'[i]}　${esc(o.n)}</b><span>${esc(o.s)}</span>${o.g?.length ? `<span class="h">${o.g.map(g => '#' + esc(g)).join(' ')}</span>` : ''}${o.w ? `<span class="wn">${esc(o.w)}</span>` : ''}</button>${strip(o.n, o.q || o.n)}</div>`;
   }).join('');
-  return `<article class="st ${cur ? 'now' : ''}" data-id="${x.id}"><div class="tm"><time>${esc(x.tm)}</time><button class="hd" data-id="${x.id}" aria-label="拖曳調整「${esc(x.t)}」的順序，也可以按上下鍵">${ic('grip')}</button></div><div class="cd"><h3><span>${esc(x.t)}</span>${x.o?.length ? `<span class="bd ${decided ? '' : 'q'}">${decided ? '已選' : x.multi ? '可複選' : '選一個'}</span>` : x.fix ? '<span class="bd k">必去</span>' : ''}</h3>${x.n ? `<p class="mute">${esc(x.n)}</p>` : ''}${x.w ? `<p class="wn">${esc(x.w)}</p>` : ''}${ops}${decided ? `<button class="link" data-a="fold" data-id="${x.id}">${fold ? '改選或看其他選項' : '收起沒選的'}</button>` : ''}
+  return `<article class="st ${cur ? 'now' : ''}" data-id="${x.id}"><div class="tm"><time>${esc(x.tm)}</time><button class="hd" data-id="${x.id}" aria-label="拖曳調整「${esc(x.t)}」的順序，也可以按上下鍵">${ic('grip')}</button></div><div class="cd"><h3><span>${esc(x.t)}</span>${x.o?.length ? `<span class="bd ${decided ? '' : 'q'}">${decided ? '已選' : x.multi ? '可複選' : '選一個'}</span>` : x.fix ? '<span class="bd k">必去</span>' : ''}</h3>${x.n ? `<p class="mute">${esc(x.n)}</p>` : ''}${x.w ? `<p class="wn">${esc(x.w)}</p>` : ''}${!x.o?.length && (pics(x.t).length || !base.items[x.id] || /入住/.test(x.t)) ? strip(x.t, x.q || x.t) : ''}${ops}${decided ? `<button class="link" data-a="fold" data-id="${x.id}">${fold ? '改選或看其他選項' : '收起沒選的'}</button>` : ''}
   <div class="ac">${pl.length ? `<a class="btn t" target="_blank" rel="noopener" href="${esc(go(pl[0].q))}">${ic('map')}導航</a>` : ''}<button class="btn" data-a="buy" data-id="${x.id}">${ic('bag')}必買${buys.length ? ' ' + buys.filter(b => !b.done).length : ''}</button><button class="btn" data-a="edit" data-id="${x.id}">${ic('edit')}編輯</button><button class="btn" data-a="del" data-id="${x.id}" aria-label="刪除 ${esc(x.t)}">${ic('del')}</button></div></div></article>`;
 }
 const V = {
@@ -98,7 +103,7 @@ const V = {
     <details style="margin-top:16px"><summary class="link">公休與規定的資料來源（2026/12 查）</summary><p class="mute">出發前請再確認一次，店家可能臨時休息。沒列在這裡的店沒有逐一查過。</p>${SRC.map(s => `<p><a style="color:var(--teal)" target="_blank" rel="noopener" href="${esc(s[1])}">${esc(s[0])}</a></p>`).join('')}</details>` : ''}</div>`;
   },
   book() {
-    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">福岡家族之旅 V1.2，2026/12/30</p></div>`;
+    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">照片來自維基共享資源，點開照片可以看到作者和授權。標「示意」的是同類照片，不是那家店。</p><p class="mute" style="margin-top:8px">福岡家族之旅 V1.3，2026/12/30</p></div>`;
   }
 };
 /* 期限是自由文字，抓第一個月/日來排；沒寫年份就取旅程結束前最近的那一次；沒日期的排最後 */
@@ -161,6 +166,10 @@ const FORM = {
       put('exps', nk ? uid() : id, { trip: trip().id, k, at: e.at || Date.now(), t: $('f-t')?.value.trim() || nm, amt: +$('f-a').value, c, d: $('f-dt').value, ...(k === 'out' ? { cat: document.querySelector('[name=cat]:checked')?.value || '其他' } : {}), ...(k === 'fx' ? { amt2: +$('f-a2').value, c2: c === 'TWD' ? 'JPY' : 'TWD' } : {}) });
     }];
   },
+  pic(a) {
+    const [t, q] = a, L = pics(t);
+    return [esc(t), `<div class="gal" tabindex="0" aria-label="照片，左右滑動">${L.map((k, i) => `<figure><img src="${pu(k, 960)}" alt="${esc(PH[k][2])}" loading="${i ? 'lazy' : 'eager'}"><figcaption><b>${esc(PH[k][2])}</b><span>${i + 1}／${L.length}</span><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(PH[k][1])}">照片：${esc(PH[k][3])}，${esc(PH[k][4])}</a></figcaption></figure>`).join('')}</div>${L.length > 1 ? '<div class="end"><button type="button" class="btn" data-a="slide" data-d="-1">上一張</button><button type="button" class="btn" data-a="slide" data-d="1">下一張</button></div>' : ''}<a class="btn wide" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(gi(q))}">Google 看更多照片</a>`, () => { }, true];
+  },
   link() { return ['家人連結', `<label class="l" for="f-l">長按複製這個連結<textarea id="f-l" rows="4" readonly>${esc(window.tripDb.link)}</textarea></label>`, () => { }] },
   mem() { return ['旅伴', `<label class="l" for="f-m">一行一個名字<textarea id="f-m" rows="9">${esc(trip().members.join('\n'))}</textarea></label>`, () => put('trips', trip().id, { members: [...new Set($('f-m').value.split('\n').map(s => s.trim()).filter(Boolean))] })] },
   note(id) {
@@ -186,7 +195,7 @@ function open(kind, id, vals) {
   $('df').onsubmit = e => { e.preventDefault(); if (!f[2]()) d.close() }; if (!d.open) d.showModal();
 }
 $('dlg').addEventListener('close', () => { dlgState = null; $('dlg').innerHTML = '' });
-$('dlg').addEventListener('click', e => { if (e.target === $('dlg') && dlgState?.kind === 'buy') $('dlg').close() });
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg') && /^(buy|pic)$/.test(dlgState?.kind)) $('dlg').close() });
 function use(id) { tid = id; LS.set('fuk27-trip', id); day = 0; tab = 'trip'; draw(); scrollTo(0, 0) }
 function copyTrip(id) {
   const t = one('trips', id), n = uid(), { id: _, ...r } = t; put('trips', n, { ...r, name: t.name + '（複製）' });
@@ -201,7 +210,7 @@ const A = {
   tab(b) { tab = b.dataset.t; draw(); scrollTo(0, 0) }, day(b) { day = +b.dataset.i; draw(); const y = $('days').offsetTop; if (scrollY > y) scrollTo(0, y) }, tag(b) { tag = b.dataset.g; if (tag) items(day).forEach(x => closedOps[x.id] = false); else closedOps = {}; draw() }, fly() { fly = !fly; draw() },
   pick(b) { const x = one('items', b.dataset.id), i = +b.dataset.i, p = x.pick || [], on = p.includes(i); delete closedOps[x.id]; if (x.multi) closedOps[x.id] = false; put('items', x.id, { pick: on ? p.filter(a => a !== i) : x.multi ? [...p, i].sort() : [i] }) },
   fold(b) { const i = b.dataset.id; closedOps[i] = closedOps[i] === false ? undefined : false; draw() },
-  add() { open('edit') }, edit(b) { open('edit', b.dataset.id) }, buy(b) { open('buy', b.dataset.id) }, exp(b) { open('exp', b.dataset.id || b.dataset.k) }, mem() { open('mem') }, addtodo() { open('addtodo') }, note(b) { open('note', b.dataset.id) }, flight() { open('flight') }, newtrip() { open('newtrip') }, tedit(b) { open('tedit', b.dataset.id) }, close() { $('dlg').close() },
+  add() { open('edit') }, edit(b) { open('edit', b.dataset.id) }, buy(b) { open('buy', b.dataset.id) }, exp(b) { open('exp', b.dataset.id || b.dataset.k) }, pic(b) { open('pic', [b.dataset.t, b.dataset.q]); const g = document.querySelector('.gal'); g.scrollLeft = g.clientWidth * b.dataset.i }, slide(b) { const g = document.querySelector('.gal'); g.scrollBy({ left: g.clientWidth * b.dataset.d, behavior: 'smooth' }) }, mem() { open('mem') }, addtodo() { open('addtodo') }, note(b) { open('note', b.dataset.id) }, flight() { open('flight') }, newtrip() { open('newtrip') }, tedit(b) { open('tedit', b.dataset.id) }, close() { $('dlg').close() },
   del(b) { undoable('items', b.dataset.id, '已刪除這一站') }, xexp(b) { undoable('exps', b.dataset.id, '已刪除這筆') }, xtodo(b) { undoable('todos', b.dataset.id, '已刪除') }, xbuy(b) { rm('buys', b.dataset.id) },
   xtrip(b) { const i = b.dataset.id; if (tid === i) { tid = 'fuk27'; LS.set('fuk27-trip', tid) } undoable('trips', i, '已刪除旅程') }, use(b) { use(b.dataset.id) }, copy(b) { copyTrip(b.dataset.id) },
   todo(b) { put('todos', b.dataset.id, { done: b.checked }) }, bdone(b) { put('buys', b.dataset.id, { done: b.checked }) }
