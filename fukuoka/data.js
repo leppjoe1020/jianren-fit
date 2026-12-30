@@ -191,7 +191,6 @@ const PH = {
   futami0: ["da", "Sakurai_Futamigaura.jpg", "白色鳥居和夫婦岩", "STA3816", "CC BY-SA 3.0"],
   futami1: ["13", "White_torii_of_Futamigaura_Beach.JPG", "二見浦沙灘", "そらみみ", "CC BY-SA 4.0"],
   futami2: ["8d", "Meotoiwa_Rocks_of_Futamigaura_Beach_1.JPG", "夫婦岩", "そらみみ", "CC BY-SA 4.0"],
-  itosea3: ["84", "野北海岸.jpg", "糸島的野北海岸", "yk", "CC BY-SA 3.0"],
   keya0: ["aa", "Keya_no_ooto.jpg", "芥屋大門", "水だらけのプール", "CC BY-SA 4.0"],
   aeon0: ["28", "イオンモール筑紫野＿.jpg", "AEON Mall 筑紫野", "ほのミーネ", "CC BY 4.0"],
   costco1: ["9f", "Costco_Moriyama_2024.jpg", "日本的 Costco（守山店）", "Gonta2007", "CC0"],
@@ -203,7 +202,6 @@ const PH = {
   kinrin0: ["02", "Lake_Kinrin_in_Yufuin,_Oita_-_October_2026_(01).jpg", "金鱗湖", "Ivan P", "CC0"],
   kinrin3: ["06", "Kinrin-ko_by_~MVI~_in_Yufuin,_Oita.jpg", "湖邊的天祖神社", "~MVI~", "CC BY 2.0"],
   kinrin2: ["8a", "Lake_Kinrin.JPG", "金鱗湖的晨霧", "Reggaeman", "CC BY-SA 3.0"],
-  kinrin1: ["43", "Lake_Kinrin_in_Yufuin,_Oita_-_October_2026_(03).jpg", "金鱗湖畔", "Ivan P", "CC0"],
   mabushi0: ["cd", "Hitsumabushi1.jpg", "三吃（這張是鰻魚的）", "Kanesue", "CC BY 2.0"],
   soba0: ["8f", "Mori-soba_002.jpg", "蕎麥涼麵（示意）", "Ocdp", "CC0"],
   jigoku1: ["f0", "180131_Umi-Jigoku.jpg", "海地獄", "Totti", "CC BY-SA 4.0"],
@@ -240,7 +238,10 @@ const PH = {
   band3: [0, 0, "班德飯店臥室", "Joe 提供", 0],
   ume1: [0, 0, "別邸的露台吧台", "Joe 提供", 0],
   ume2: [0, 0, "別邸的客廳", "Joe 提供", 0],
-  ume3: [0, 0, "別邸的廚房和餐桌", "Joe 提供", 0]
+  ume3: [0, 0, "別邸的廚房和餐桌", "Joe 提供", 0],
+  sunset: [0, 0, "Beach Cafe SUNSET 的漂流木涼亭", "Joe 提供", 0],
+  ocean: [0, 0, "Ocean House 店內的海景座位", "Joe 提供", 0],
+  ruche: [0, 0, "CAFE LA RUCHE 店內看金鱗湖", "Joe 提供", 0]
 };
 /* 名稱對到哪些照片，由上往下第一個符合的 */
 const PR = [
@@ -275,13 +276,13 @@ const PR = [
   [/二見浦/i, 'futami0 futami1 futami2'],
   [/花鹽|布丁/i, 'pudding0'],
   [/芥屋/i, 'keya0'],
-  [/SUNSET/i, 'futami1'],
-  [/Ocean House/i, 'itosea3'],
+  [/SUNSET/i, 'sunset'],
+  [/Ocean House/i, 'ocean'],
   [/AEON/i, 'aeon0'],
   [/Costco/i, 'costco1 costco2'],
   [/湯之坪|花卉村/i, 'yufu0 yufu2 korokke0 roll0'],
   [/金鱗湖/i, 'kinrin0 kinrin3 kinrin2'],
-  [/LA RUCHE/i, 'kinrin1'],
+  [/LA RUCHE/i, 'ruche'],
   [/まぶし/i, 'mabushi0'],
   [/蕎麥/i, 'soba0'],
   [/地獄/i, 'jigoku1 jigoku3 jigoku0'],
