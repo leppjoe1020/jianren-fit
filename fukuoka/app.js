@@ -48,11 +48,21 @@ const gm = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeURICo
 const go = q => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q);
 const picks = x => (x.pick || []).map(i => (x.o || [])[i]).filter(Boolean);
 const places = x => x.o?.length ? picks(x).map(o => ({ n: o.n, q: o.q || o.n, w: o.w })) : [{ n: x.t, q: x.q || x.t, w: '' }];
-const pics = t => (PR.find(r => r[0].test(t)) || [, ''])[1].split(' ').filter(Boolean);
-const pu = (k, s) => '../fukuoka-pic/' + k + (s ? '-s' : '') + '.webp';
+const FP = {};   // 家人自己傳的照片：檔案有加密，用連結裡的鑰匙解開才看得到
+const pics = t => (PR.find(r => r[0].test(t)) || [, ''])[1].split(' ').filter(k => k && (PH[k][0] || FP[k]));
+async function family() {
+  const key = window.tripDb?.key; if (!key || !crypto.subtle) return;
+  try {
+    const r = await fetch('../fukuoka-pic/family.bin'); if (!r.ok) return; const b = await r.arrayBuffer();
+    const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)), 'AES-GCM', false, ['decrypt']);
+    const o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12))));
+    for (const n in o) FP[n] = URL.createObjectURL(new Blob([Uint8Array.from(atob(o[n]), c => c.charCodeAt(0))], { type: 'image/webp' })); draw();
+  } catch { }
+}
+const pu = (k, s) => FP[k] || '../fukuoka-pic/' + k + (s ? '-s' : '') + '.webp';
 const gi = q => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(q);
-const strip = (t, q) => { const L = pics(t), s = L.slice(0, 3); if (/\d-\d+-\d/.test(q)) { if (!/^入住/.test(t)) return ''; q = t.replace(/^入住\s*/, '') } return L.length ? `<div class="ph n${s.length}">${s.map((k, i) => `<button data-a="pic" data-t="${esc(t)}" data-q="${esc(q)}" data-i="${i}" aria-label="放大照片：${esc(PH[k][2])}"><img src="${pu(k, s.length > 1)}" alt="" loading="lazy" onerror="picErr(this)">${/示意/.test(PH[k][2]) ? '<i>示意</i>' : ''}${i === 2 && L.length > 3 ? `<i class="m">+${L.length - 3}</i>` : ''}</button>`).join('')}</div>` : `<a class="gi" target="_blank" rel="noopener" href="${esc(gi(q))}">看照片（Google）</a>` };
-window.picErr = m => { if (m.dataset.r) return m.closest('button')?.classList.add('bad'); m.dataset.r = 1; const s = m.src; setTimeout(() => m.src = s + '?r=1', 1500) };
+const strip = (t, q) => { const L = pics(t), s = L.slice(0, 3); if (/\d-\d+-\d/.test(q)) { if (!/^入住/.test(t) && !L.length) return ''; q = t.replace(/^入住\s*/, '') } return L.length ? `<div class="ph n${s.length}">${s.map((k, i) => `<button data-a="pic" data-t="${esc(t)}" data-q="${esc(q)}" data-i="${i}" aria-label="放大照片：${esc(PH[k][2])}"><img src="${pu(k, s.length > 1)}" alt="" loading="lazy" onerror="picErr(this)">${/示意/.test(PH[k][2]) ? '<i>示意</i>' : ''}${i === 2 && L.length > 3 ? `<i class="m">+${L.length - 3}</i>` : ''}</button>`).join('')}</div>` : `<a class="gi" target="_blank" rel="noopener" href="${esc(gi(q))}">看照片（Google）</a>` };
+window.picErr = m => { if (m.dataset.r) return m.closest('button')?.classList.add('bad'); m.dataset.r = 1; const s = m.src; if (/^blob:/.test(s)) return; setTimeout(() => m.src = s + '?r=1', 1500) };
 const undecided = d => items(d).filter(x => x.o?.length && !picks(x).length).length;
 const money = (n, c) => (c === 'TWD' ? 'NT$' : '¥') + Math.round(n).toLocaleString('en-US');
 
@@ -103,7 +113,7 @@ const V = {
     <details style="margin-top:16px"><summary class="link">公休與規定的資料來源（2026/12 查）</summary><p class="mute">出發前請再確認一次，店家可能臨時休息。沒列在這裡的店沒有逐一查過。</p>${SRC.map(s => `<p><a style="color:var(--teal)" target="_blank" rel="noopener" href="${esc(s[1])}">${esc(s[0])}</a></p>`).join('')}</details>` : ''}</div>`;
   },
   book() {
-    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">照片來自維基共享資源，有縮小過，點開可以看到作者和授權。標「示意」的是同類照片，不是那家店。</p><p class="mute" style="margin-top:8px">福岡家族之旅 V1.3.1，2026/12/30</p></div>`;
+    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">照片大多來自維基共享資源，有縮小過，點開可以看到作者和授權。標「示意」的是同類照片，不是那家店。</p><p class="mute" style="margin-top:8px">福岡家族之旅 V1.4，2026/12/30</p></div>`;
   }
 };
 /* 期限是自由文字，抓第一個月/日來排；沒寫年份就取旅程結束前最近的那一次；沒日期的排最後 */
@@ -168,7 +178,7 @@ const FORM = {
   },
   pic(a) {
     const [t, q] = a, L = pics(t);
-    return [esc(t), `<div class="gal" tabindex="0" aria-label="照片，左右滑動">${L.map((k, i) => `<figure><img src="${pu(k)}" alt="${esc(PH[k][2])}" loading="${i ? 'lazy' : 'eager'}" onerror="picErr(this)"><figcaption><b>${esc(PH[k][2])}</b><span>${i + 1}／${L.length}</span><a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(PH[k][1])}">照片：${esc(PH[k][3])}，${esc(PH[k][4])}</a></figcaption></figure>`).join('')}</div>${L.length > 1 ? '<div class="end"><button type="button" class="btn" data-a="slide" data-d="-1">上一張</button><button type="button" class="btn" data-a="slide" data-d="1">下一張</button></div>' : ''}<a class="btn wide" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(gi(q))}">Google 看更多照片</a>`, () => { }, true];
+    return [esc(t), `<div class="gal" tabindex="0" aria-label="照片，左右滑動">${L.map((k, i) => `<figure><img src="${pu(k)}" alt="${esc(PH[k][2])}" loading="${i ? 'lazy' : 'eager'}" onerror="picErr(this)"><figcaption><b>${esc(PH[k][2])}</b><span>${i + 1}／${L.length}</span>${PH[k][1] ? `<a target="_blank" rel="noopener" href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(PH[k][1])}">照片：${esc(PH[k][3])}，${esc(PH[k][4])}</a>` : `<small>照片：${esc(PH[k][3])}</small>`}</figcaption></figure>`).join('')}</div>${L.length > 1 ? '<div class="end"><button type="button" class="btn" data-a="slide" data-d="-1">上一張</button><button type="button" class="btn" data-a="slide" data-d="1">下一張</button></div>' : ''}<a class="btn wide" style="margin-top:8px" target="_blank" rel="noopener" href="${esc(gi(q))}">Google 看更多照片</a>`, () => { }, true];
   },
   link() { return ['家人連結', `<label class="l" for="f-l">長按複製這個連結<textarea id="f-l" rows="4" readonly>${esc(window.tripDb.link)}</textarea></label>`, () => { }] },
   mem() { return ['旅伴', `<label class="l" for="f-m">一行一個名字<textarea id="f-m" rows="9">${esc(trip().members.join('\n'))}</textarea></label>`, () => put('trips', trip().id, { members: [...new Set($('f-m').value.split('\n').map(s => s.trim()).filter(Boolean))] })] },
@@ -252,7 +262,7 @@ const cp = $('share');
 if (cp) { cp.hidden = !window.tripDb?.link; cp.onclick = async () => { try { await navigator.clipboard.writeText(window.tripDb.link); toast('連結已複製，貼到家人群組就可以一起編輯') } catch { open('link') } } }
 function start(s) {
   if (s?.tab) ({ tab, day, tid } = s); else { const n = nowDay(); if (n >= 0 && n < trip().n) day = n }
-  draw(); if (s?.dlg) open(s.dlg.kind, s.dlg.id, s.dlg.vals); connect();
+  draw(); if (s?.dlg) open(s.dlg.kind, s.dlg.id, s.dlg.vals); connect(); family();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => ({ tab, day, tid, dlg: dlgState && { ...dlgState, vals: [...$('dlg').querySelectorAll('input,select,textarea')].filter(e => e.id).map(e => [e.id, /checkbox|radio/.test(e.type) ? e.checked : e.value]) } }));

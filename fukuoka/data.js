@@ -232,10 +232,22 @@ const PH = {
   gas1: ["97", "エネオス_イオンモール広島府中ソレイユ前.JPG", "日本的加油站（示意）", "Taisyo", "CC BY 3.0"],
   gift0: ["29", "Torimon(1).JPG", "博多通りもん", "火国男児", "CC BY-SA 3.0"],
   gift1: ["cd", "Menbei.JPG", "めんべい", "Nissy-KITAQ", "CC BY-SA 3.0"],
-  gift2: ["1b", "Mentaiko_by_Kanko.jpg", "明太子", "Kanko*", "CC BY 2.0"]
+  gift2: ["1b", "Mentaiko_by_Kanko.jpg", "明太子", "Kanko*", "CC BY 2.0"],
+  gundam: [0, 0, "LaLaport 的鋼彈", "GUNDAM.INFO", 0],
+  swing: [0, 0, "椰子樹鞦韆", "Joe 提供", 0],
+  band1: [0, 0, "班德飯店客廳", "Joe 提供", 0],
+  band2: [0, 0, "班德飯店陽台", "Joe 提供", 0],
+  band3: [0, 0, "班德飯店臥室", "Joe 提供", 0],
+  ume1: [0, 0, "別邸的露台吧台", "Joe 提供", 0],
+  ume2: [0, 0, "別邸的客廳", "Joe 提供", 0],
+  ume3: [0, 0, "別邸的廚房和餐桌", "Joe 提供", 0]
 };
 /* 名稱對到哪些照片，由上往下第一個符合的 */
 const PR = [
+  [/LaLaport/i, 'gundam'],
+  [/椰子樹/i, 'swing'],
+  [/BAND HOTEL/i, 'band1 band3 band2'],
+  [/梅の由|回民宿/i, 'ume2 ume1 ume3'],
   [/拉麵/i, 'ramen2 ramen0 ramen1'],
   [/博多城美食街/i, 'udon0 station1'],
   [/博多城/i, 'station1 station0 station2'],

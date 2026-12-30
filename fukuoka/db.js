@@ -23,4 +23,4 @@ else {
     doc: p => ({ set: v => setDoc(doc(fs, ...at(p)), v, { merge: true }), delete: () => deleteDoc(doc(fs, ...at(p))) })
   };
 }
-window.tripDb = { use: async n => n === 'db' ? db : null, why: () => reason || '還在連線，請確認網路。現在改的只會存在這支手機。', link: db ? location.origin + location.pathname + '#' + key : '' };
+window.tripDb = { key, use: async n => n === 'db' ? db : null, why: () => reason || '還在連線，請確認網路。現在改的只會存在這支手機。', link: db ? location.origin + location.pathname + '#' + key : '' };
