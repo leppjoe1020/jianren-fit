@@ -1,10 +1,12 @@
 /* 動作卡：動畫、處方、要領、提醒、紀錄 */
 import React from 'react';
 import { Icon } from './ui.jsx';
+import { META } from '../engine/meta.js';
 import { Figure } from './Figure.jsx';
 import { RestTimer } from './RestTimer.jsx';
 import { LogBox } from './LogBox.jsx';
 
+const JOINT = { neck: '脖子', shoulder: '肩膀', elbow: '手肘', wrist: '手腕', lowback: '下背', hip: '髖部', knee: '膝蓋', ankle: '腳踝' };
 export function ExerciseCard({ ex, gender, main, entries, onLog, onDelLog }) {
   const rx = ex.rx[gender === 'female' ? 'f' : 'm'];
   const stats = [rx.plan ? ['配置', rx.plan, 'list'] : ['組數 × 次數', `${rx.sets} × ${rx.reps}`, 'list'], ['rest'], ['RPE', rx.rpe, 'gauge'], rx.alt ? [rx.alt[0], rx.alt[1], 'zap'] : ['離心', `${rx.tempo[0]} 秒`, 'zap']];
@@ -48,6 +50,7 @@ export function ExerciseCard({ ex, gender, main, entries, onLog, onDelLog }) {
           <ul className="grid gap-1.5 text-[15px] leading-relaxed">
             {ex.tips.map(t => <li key={t} className="pl-4 relative before:content-[''] before:absolute before:left-0 before:top-[0.7em] before:w-1.5 before:h-1.5 before:rounded-full before:bg-acc">{t}</li>)}
           </ul>
+          {META[ex.id] && META[ex.id].j.length > 0 && <p className="mt-3 text-sm leading-relaxed"><b>先不要做：</b>{META[ex.id].j.map(j => JOINT[j]).join('、')}正在痛的時候。做的途中會痛就停，不要硬撐。</p>}
         </section>
         {!ex.noLog && <LogBox ex={ex} rx={rx} entries={entries || []} onSave={onLog} onDelete={onDelLog} />}
       </div>
