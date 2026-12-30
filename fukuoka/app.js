@@ -91,16 +91,23 @@ const V = {
     <div style="margin-top:8px">${P.map(p => `<div class="row"><b style="font:700 17px var(--serif);color:var(--teal)">${esc(p.tm)}</b><div><b>${esc(p.n)}</b>${p.w ? `<span class="mute">${esc(p.w)}</span>` : ''}</div><a class="btn" target="_blank" rel="noopener" href="${esc(go(p.q))}">導航</a></div>`).join('')}</div></div>`;
   },
   prep() {
-    const L = mine('todos').sort((a, b) => a.ord - b.ord), n = L.filter(x => x.done).length, B = mine('buys');
-    return `<div class="w"><div class="big"><div><span>行前準備</span><strong>${n}／${L.length} 完成</strong></div></div>${L.map(x => `<div style="display:flex"><label class="ck ${x.done ? 'dn' : ''}" style="flex:1"><input type="checkbox" id="td-${x.id}" data-a="todo" data-id="${x.id}" ${x.done ? 'checked' : ''}><span>${x.by ? `<em>${esc(x.by)}</em>` : ''}<b>${esc(x.t)}</b>${x.n ? `<br><span class="mute">${esc(x.n)}</span>` : ''}</span></label><button class="ic" data-a="xtodo" data-id="${x.id}" aria-label="刪除 ${esc(x.t)}">${ic('del')}</button></div>`).join('')}<button class="btn wide" style="margin-top:12px" data-a="addtodo">${ic('plus')}新增準備事項</button>
+    const L = mine('todos').filter(x => !x.note).sort((a, b) => due(a.by) - due(b.by) || a.ord - b.ord), N = mine('todos').filter(x => x.note).sort((a, b) => b.at - a.at), n = L.filter(x => x.done).length, B = mine('buys');
+    return `<div class="w"><section class="nb"><h2>留言板</h2>${N.map(x => `<article><p>${link(x.t)}</p><div><span>${x.who ? esc(x.who) + '　' : ''}${stamp(x.at)}</span><button class="ic" data-a="note" data-id="${x.id}" aria-label="修改這則留言">${ic('edit')}</button><button class="ic" data-a="xtodo" data-id="${x.id}" aria-label="刪除這則留言">${ic('del')}</button></div></article>`).join('') || '<p class="mute">臨時想到的事先記在這裡，全家都看得到。</p>'}<button class="btn p wide" data-a="note">${ic('plus')}寫一則</button></section><div class="big"><div><span>行前準備</span><strong>${n}／${L.length} 完成</strong></div></div>${L.map(x => `<div style="display:flex"><label class="ck ${x.done ? 'dn' : ''}" style="flex:1"><input type="checkbox" id="td-${x.id}" data-a="todo" data-id="${x.id}" ${x.done ? 'checked' : ''}><span>${x.by ? `<em>${esc(x.by)}</em>` : ''}<b>${esc(x.t)}</b>${x.n ? `<br><span class="mute">${esc(x.n)}</span>` : ''}</span></label><button class="ic" data-a="xtodo" data-id="${x.id}" aria-label="刪除 ${esc(x.t)}">${ic('del')}</button></div>`).join('')}<button class="btn wide" style="margin-top:12px" data-a="addtodo">${ic('plus')}新增準備事項</button>
     <h2 class="sec">全部必買</h2>${B.map(b => `<label class="ck ${b.done ? 'dn' : ''}"><input type="checkbox" id="pb-${b.id}" data-a="bdone" data-id="${b.id}" ${b.done ? 'checked' : ''}><span><b>${esc(b.t)}</b><br><span class="mute">${esc(one('items', b.item)?.t || '')}</span></span></label>`).join('') || '<p class="mute">在每一站按「必買」就會集中到這裡。</p>'}
     ${trip().id === 'fuk27' ? `<section class="pn"><h2>緊急電話</h2><p>救護車、火災 <a class="tel" href="tel:119">119</a><br>警察、車禍 <a class="tel" href="tel:110">110</a></p><p style="margin-top:8px">福岡市醫療口譯，有中文<br><a class="tel" href="tel:0927335429">092-733-5429</a></p><p style="margin-top:8px">台灣駐福岡辦事處急難專線<br><a class="tel" href="tel:09019229740">090-1922-9740</a></p><p class="wn">給對方看：救急車をお願いします。台湾人です。中国語の通訳をお願いします。</p></section>
     <details style="margin-top:16px"><summary class="link">公休與規定的資料來源（2026/12 查）</summary><p class="mute">出發前請再確認一次，店家可能臨時休息。沒列在這裡的店沒有逐一查過。</p>${SRC.map(s => `<p><a style="color:var(--teal)" target="_blank" rel="noopener" href="${esc(s[1])}">${esc(s[0])}</a></p>`).join('')}</details>` : ''}</div>`;
   },
   book() {
-    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">福岡家族之旅 V1.1，2026/12/30</p></div>`;
+    return `<div class="w"><h2 class="sec">所有旅程</h2>${all('trips').map(t => { const a = t.id === trip().id; return `<section class="cd" style="margin-bottom:12px;${a ? 'border:2.5px solid var(--ume)' : ''}"><h3><span>${esc(t.name)}</span>${a ? '<span class="bd q">使用中</span>' : ''}</h3><p class="mute">${esc(t.start)}・${t.n} 天・${all('items').filter(x => x.trip === t.id).length} 站・${t.members.length} 人</p><div class="ac">${a ? '' : `<button class="btn t" data-a="use" data-id="${t.id}">切換到這趟</button>`}<button class="btn" data-a="copy" data-id="${t.id}">複製</button><button class="btn" data-a="tedit" data-id="${t.id}">${ic('edit')}改名、日期</button>${a ? '<button class="btn" data-a="mem">旅伴</button>' : ''}${base.trips[t.id] ? '' : `<button class="btn" data-a="xtrip" data-id="${t.id}" aria-label="刪除 ${esc(t.name)}">${ic('del')}</button>`}</div></section>` }).join('')}<button class="btn p wide" data-a="newtrip">${ic('plus')}新增空白旅程</button><p class="mute" style="margin-top:12px">複製會帶走每一站、選項和準備清單，不帶公帳和勾選。</p><p class="mute" style="margin-top:20px">福岡家族之旅 V1.2，2026/12/30</p></div>`;
   }
 };
+/* 期限是自由文字，抓第一個月/日來排；沒寫年份就取旅程結束前最近的那一次；沒日期的排最後 */
+function due(t) {
+  const m = String(t || '').match(/(?:(20\d\d)\s*[\/年.-]\s*)?(\d{1,2})\s*[\/月.-]\s*(\d{1,2})/); if (!m || +m[2] > 12 || +m[2] < 1) return Infinity;
+  const T = trip(), end = dt(T.start, T.n - 1), y = +(m[1] || end.getFullYear()), d = new Date(y, m[2] - 1, +m[3]); if (!m[1] && d > end) d.setFullYear(y - 1); return +d;
+}
+const link = t => esc(t).replace(/https?:\/\/[^\s<]+/g, u => `<a target="_blank" rel="noopener" href="${u}">${u}</a>`);
+const stamp = t => { const d = new Date(t); return `${md(d)} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
 const CAT = ['餐飲', '交通', '住宿', '門票', '購物', '其他'];
 const kind = e => e.k || 'out';
 function pool(E) {
@@ -156,7 +163,14 @@ const FORM = {
   },
   link() { return ['家人連結', `<label class="l" for="f-l">長按複製這個連結<textarea id="f-l" rows="4" readonly>${esc(window.tripDb.link)}</textarea></label>`, () => { }] },
   mem() { return ['旅伴', `<label class="l" for="f-m">一行一個名字<textarea id="f-m" rows="9">${esc(trip().members.join('\n'))}</textarea></label>`, () => put('trips', trip().id, { members: [...new Set($('f-m').value.split('\n').map(s => s.trim()).filter(Boolean))] })] },
-  addtodo() { return ['新增準備事項', inp('f-t', '要做什麼', '', 'required') + inp('f-by', '期限', '', 'placeholder="例如：2/10 前"') + inp('f-n', '說明', ''), () => put('todos', uid(), { trip: trip().id, t: $('f-t').value.trim(), by: $('f-by').value.trim(), n: $('f-n').value.trim(), ord: Date.now(), done: false })] },
+  note(id) {
+    const x = id ? one('todos', id) : { t: '', who: LS.get('fuk27-me', '') }; if (!x) return;
+    return [id ? '修改留言' : '寫一則留言', `<label class="l" for="f-t">內容<textarea id="f-t" rows="5" maxlength="1000" required>${esc(x.t)}</textarea></label>` + inp('f-w', '誰寫的（可不填）', x.who || '', 'maxlength="20"'), () => {
+      const t = $('f-t').value.trim(), who = $('f-w').value.trim(); if (!t) { toast('先寫點內容'); return true }
+      LS.set('fuk27-me', who); put('todos', id || uid(), { ...(id ? {} : { trip: trip().id, note: true, at: Date.now(), done: false, ord: 0 }), t, who });
+    }];
+  },
+  addtodo() { return ['新增準備事項', inp('f-t', '要做什麼', '', 'required') + inp('f-by', '期限', '', 'placeholder="例如：2/10 前，有寫月/日才會照日期排"') + inp('f-n', '說明', ''), () => put('todos', uid(), { trip: trip().id, t: $('f-t').value.trim(), by: $('f-by').value.trim(), n: $('f-n').value.trim(), ord: Date.now(), done: false })] },
   flight() {
     const T = trip(), F = { out: '去程', back: '回程' };
     return ['編輯機票', Object.keys(F).map(k => { const f = T[k]; return `<h3 style="margin-top:14px">${F[k]}</h3><div class="two">${inp(k + '-no', '航班', f.no) + inp(k + '-date', '日期', f.date, 'type="date"') + inp(k + '-dep', '起飛', f.dep, 'type="time"') + inp(k + '-arr', '抵達', f.arr, 'type="time"') + inp(k + '-seat', '座位', f.seat) + inp(k + '-ref', '訂位代號', f.ref)}</div>` }).join('') + '<p class="wn">有連結的人都看得到這裡。訂位代號加姓名就能改機票，建議留空，自己另外存。</p>',
@@ -177,7 +191,7 @@ function use(id) { tid = id; LS.set('fuk27-trip', id); day = 0; tab = 'trip'; dr
 function copyTrip(id) {
   const t = one('trips', id), n = uid(), { id: _, ...r } = t; put('trips', n, { ...r, name: t.name + '（複製）' });
   all('items').filter(x => x.trip === id).forEach(({ id: i, ...x }) => put('items', n + i, { ...x, trip: n, pick: [] }));
-  all('todos').filter(x => x.trip === id).forEach(({ id: i, ...x }) => put('todos', n + i, { ...x, trip: n, done: false }));
+  all('todos').filter(x => x.trip === id && !x.note).forEach(({ id: i, ...x }) => put('todos', n + i, { ...x, trip: n, done: false }));
   toast('複製好了，可以改名字和日期');
 }
 function reorder(ids) { const L = items(day), slots = L.map(x => [x.tm, x.ord]); ids.forEach((id, i) => { const x = L.find(a => a.id === id); if (x && (x.tm !== slots[i][0] || x.ord !== slots[i][1])) put('items', id, { tm: slots[i][0], ord: slots[i][1] }) }) }
@@ -187,7 +201,7 @@ const A = {
   tab(b) { tab = b.dataset.t; draw(); scrollTo(0, 0) }, day(b) { day = +b.dataset.i; draw(); const y = $('days').offsetTop; if (scrollY > y) scrollTo(0, y) }, tag(b) { tag = b.dataset.g; if (tag) items(day).forEach(x => closedOps[x.id] = false); else closedOps = {}; draw() }, fly() { fly = !fly; draw() },
   pick(b) { const x = one('items', b.dataset.id), i = +b.dataset.i, p = x.pick || [], on = p.includes(i); delete closedOps[x.id]; if (x.multi) closedOps[x.id] = false; put('items', x.id, { pick: on ? p.filter(a => a !== i) : x.multi ? [...p, i].sort() : [i] }) },
   fold(b) { const i = b.dataset.id; closedOps[i] = closedOps[i] === false ? undefined : false; draw() },
-  add() { open('edit') }, edit(b) { open('edit', b.dataset.id) }, buy(b) { open('buy', b.dataset.id) }, exp(b) { open('exp', b.dataset.id || b.dataset.k) }, mem() { open('mem') }, addtodo() { open('addtodo') }, flight() { open('flight') }, newtrip() { open('newtrip') }, tedit(b) { open('tedit', b.dataset.id) }, close() { $('dlg').close() },
+  add() { open('edit') }, edit(b) { open('edit', b.dataset.id) }, buy(b) { open('buy', b.dataset.id) }, exp(b) { open('exp', b.dataset.id || b.dataset.k) }, mem() { open('mem') }, addtodo() { open('addtodo') }, note(b) { open('note', b.dataset.id) }, flight() { open('flight') }, newtrip() { open('newtrip') }, tedit(b) { open('tedit', b.dataset.id) }, close() { $('dlg').close() },
   del(b) { undoable('items', b.dataset.id, '已刪除這一站') }, xexp(b) { undoable('exps', b.dataset.id, '已刪除這筆') }, xtodo(b) { undoable('todos', b.dataset.id, '已刪除') }, xbuy(b) { rm('buys', b.dataset.id) },
   xtrip(b) { const i = b.dataset.id; if (tid === i) { tid = 'fuk27'; LS.set('fuk27-trip', tid) } undoable('trips', i, '已刪除旅程') }, use(b) { use(b.dataset.id) }, copy(b) { copyTrip(b.dataset.id) },
   todo(b) { put('todos', b.dataset.id, { done: b.checked }) }, bdone(b) { put('buys', b.dataset.id, { done: b.checked }) }
