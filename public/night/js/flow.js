@@ -131,7 +131,7 @@ X.openOnline = async retry => {
 };
 X.joinCode = async (c, key) => {
   c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (X.env.server) { if (!/^\d{1,4}$/.test(c)) return toast('請輸入攤位號碼'); if (!X.net) return toast('還沒連上伺服器'); X.joining = 1; toast('入座中…', 6000); X.net.send(Object.assign({ t: 'join', no: +c, key: key || '' }, X.info())); return; }
-  if (!/^[A-Z]{4}$/.test(c)) return toast('房號是 4 個英文字母'); X.dropNet(); X.tut = null; toast('連線中…', 9000);
+  if (!/^[A-Z]{4}$/.test(c)) return toast('房號是 4 個英文字母'); if (X.host && X.code === c) return toast('這就是你自己的攤位，把網址傳給家人就好', 3000); X.dropNet(); X.tut = null; toast('連線中…', 9000);
   try { let l; if (cr()) l = new PJ.CroomLink(cr(), c); else { await PJ.loadPeer(); l = new PJ.PeerLink(c); } X.useLink(l, () => l.send(Object.assign({ t: 'hi' }, X.info()))); X.code = c; setTimeout(X.untoast, 3500); } catch (e) { toast(e.message || '連線失敗', 3000); }
 };
 /* 大廳點攤位 */
