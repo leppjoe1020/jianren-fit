@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>噗啾夜市 Online</title>
+<meta name="claude:search" content="噗啾夜市 Online：原創的台灣夜市主題泡泡對戰遊戲，做成早期線上遊戲的樣子。選街道、進大廳、找攤位坐下、按準備開打。用大吸管吹奶泡把對手包起來再撞破，最多六人亂鬥或組隊，也能闖關打魔王。可以跟電腦玩、同機多人，或用房號跟家人連線。支援鍵盤、手把和手機觸控。">
+<meta name="puchu-static" content="1"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120d1e">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" class="ls">
+  <canvas id="cv"></canvas>
+  <div id="ui"><div class="boot"><h1>噗啾夜市</h1><p>擺攤中…</p></div></div>
+  <div id="frame" hidden></div>
+  <div id="pad" hidden>
+    <div id="dpad"><i class="l"></i><i class="r"></i><i class="d"></i></div>
+    <div class="pb" id="bJ"><b>跳</b></div><div class="pb" id="bB"><b>吹泡</b></div><div class="pb sm" id="bP"><b>珍珠</b></div><div class="pb sm" id="bI"><b>道具</b></div>
+  </div>
+  <div id="hb" hidden></div>
+  <div id="bar" hidden><button data-a="emo" id="btEmo">喊話</button><button data-a="gchat" id="btChat">聊天</button><button data-a="zoom" id="btZoom">全景</button><button data-a="pause" id="btPause">選單</button></div>
+  <div id="emos" hidden></div>
+  <form id="gsay" hidden autocomplete="off"><input type="text" id="gs" maxlength="40" placeholder="說點什麼，按 Enter 送出" autocomplete="off" aria-label="聊天"></form>
+  <div id="toast" role="status"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/net.js"></script>
+<script src="js/hall.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/art2.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/qr.js"></script>
+<script src="js/save.js"></script>
+<script src="js/app.js"></script>
+<script src="js/flow.js"></script>
+<script src="js/views.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
