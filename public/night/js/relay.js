@@ -4,15 +4,15 @@
 (function (G) {
 'use strict';
 const PJ = G.PJ, enc = new TextEncoder(), dec = new TextDecoder(), rid = () => Math.random().toString(36).slice(2, 12);
-PJ.relays = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+PJ.relays = [/* 公開示範站，帳密就是官網寫的 public / public；走 443，最不容易被擋 */ 'wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const len = n => { const a = []; do { let b = n & 127; n >>= 7; if (n) b |= 128; a.push(b); } while (n); return a; };
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 /* 最小的 MQTT 3.1.1：連線、訂閱、送出（QoS 0）、遺言 */
 class Mq {
   constructor(url, topics, will) {
     this.onopen = this.onmsg = this.onclose = () => {}; this.ok = false; this.buf = new Uint8Array(0);
-    const w = this.w = new WebSocket(url, 'mqtt'); w.binaryType = 'arraybuffer';
-    w.onopen = () => { const wl = will ? [...str(will[0]), ...str(will[1])] : [], b = [...str('MQTT'), 4, 2 | (will ? 4 : 0), 0, 40, ...str('puchu' + rid() + rid()), ...wl]; w.send(new Uint8Array([0x10, ...len(b.length), ...b])); this.ping = setInterval(() => { if (w.readyState === 1) w.send(new Uint8Array([0xc0, 0])); }, 25000); };
+    const au = /^(wss?:\/\/)([^:@\/]+):([^@\/]+)@(.*)$/.exec(url), w = this.w = new WebSocket(au ? au[1] + au[4] : url, 'mqtt'); w.binaryType = 'arraybuffer';
+    w.onopen = () => { const wl = will ? [...str(will[0]), ...str(will[1])] : []; if (au) wl.push(...str(au[2]), ...str(au[3])); const b = [...str('MQTT'), 4, 2 | (will ? 4 : 0) | (au ? 0xc0 : 0), 0, 40, ...str('puchu' + rid() + rid()), ...wl]; w.send(new Uint8Array([0x10, ...len(b.length), ...b])); this.ping = setInterval(() => { if (w.readyState === 1) w.send(new Uint8Array([0xc0, 0])); }, 25000); };
     w.onmessage = e => { const n = new Uint8Array(e.data), b = new Uint8Array(this.buf.length + n.length); b.set(this.buf); b.set(n, this.buf.length); this.buf = b; this.read(topics); };
     w.onclose = () => { clearInterval(this.ping); this.ok = false; this.onclose(); }; w.onerror = () => {};
   }
@@ -62,7 +62,7 @@ class MqLink {
   send(o) { if (this.q) this.q.pub(base(this.code) + 'h', { f: this.id, m: o }); }
   close() { this.onclose = () => {}; clearInterval(this.ka); this.l.forEach(q => { clearInterval(q.a); q.close(); }); }
 }
-PJ.MqLink = MqLink;
+PJ.MqLink = MqLink; PJ.Mq = Mq;
 
 /* 家人：先直連，5 秒沒通就加開轉送站，先通的留下 */
 PJ.DualLink = class {
