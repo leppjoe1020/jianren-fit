@@ -100,10 +100,11 @@ function collect() {
 }
 
 /* 觸控鍵上的道具圖示、快捷列：只有內容變了才重畫 */
-let padK = '', hbK = '', hbC = '';
+let padK = '', padR = -1, hbK = '', hbC = '';
 X.hud = force => {
   const S = X.game && X.game.S; if (!X.inGame || !S) { padK = hbK = ''; return; } const p = S.P[X.game.mine()[0]]; if (!p) { hbEl.hidden = true; return; }
-  if (!pad.hidden) { const k = p.item + ':' + p.pearl; if (k !== padK || force) { padK = k; const bi = BT[3].el, bp = BT[2].el; bi.querySelectorAll('canvas').forEach(c => c.remove()); bi.classList.toggle('has', !!p.item); bi.classList.toggle('off', !p.item); if (p.item) bi.appendChild(A.iconCanvas(p.item, 36)); bi.querySelector('b').textContent = p.item ? PJ.ITEMS[p.item].name.slice(0, 4) : '道具'; bp.classList.toggle('off', !p.pearl); bp.querySelector('b').innerHTML = '珍珠<br>×' + p.pearl; } }
+  if (!pad.hidden) { const k = p.item + ':' + p.pearl; if (k !== padK || force) { padK = k; const bi = BT[3].el, bp = BT[2].el; bi.querySelectorAll('canvas').forEach(c => c.remove()); bi.classList.toggle('has', !!p.item); bi.classList.toggle('off', !p.item); if (p.item) bi.appendChild(A.iconCanvas(p.item, 36)); bi.querySelector('b').textContent = p.item ? PJ.ITEMS[p.item].name.slice(0, 4) : '道具'; bp.classList.toggle('off', !p.pearl); bp.querySelector('b').innerHTML = '珍珠<br>×' + p.pearl; }
+    const rf = p.pearl < PJ.pearlBase(p) ? Math.round(p.prt / PJ.pearlEvery(p) * 24) / 24 : 0; if (rf !== padR || force) { padR = rf; BT[2].el.style.setProperty('--rf', rf * 360 + 'deg'); } }
   const has = S.cfg.hb && (X.L.win || p.hb.some(k => k)), k = has ? p.hb.join() + '|' + p.hu : ''; hbEl.hidden = !has || !!X.result; if (k !== hbK || force) { hbK = k; hbEl.innerHTML = has ? Array.from({ length: 6 }, (_, i) => { const q = p.hb[i] | 0; return q ? `<button type="button" data-i="${i}" class="${p.hu >> i & 1 ? 'u' : ''}" aria-label="${PJ.BAG[q].name}" title="${PJ.BAG[q].name}：${PJ.BAG[q].desc}"><img src="${A.bagURL(q)}" alt=""><b>${i + 1}</b></button>` : '<button type="button" class="e" disabled aria-label="空格"></button>'; }).join('') : ''; }
   const cd = p.hcd > 0 || p.st > 1 ? 'cool' : ''; if (cd !== hbC) { hbC = cd; hbEl.className = cd; }
 };
@@ -131,6 +132,17 @@ document.addEventListener('visibilitychange', () => {
   if (h && X.host && X.inGame) { try { wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),1000/60)'], { type: 'text/javascript' }))); wk.onmessage = () => { if (document.hidden && X.game) run(); }; } catch (e) {} } else if (!h && wk) { wk.terminate(); wk = null; last = performance.now(); }
 });
 
+/* 闖過的關數夠了，夥伴就會加入；回傳這次新來的 */
+X.grant = () => { const a = []; CHARS.forEach((c, i) => { if (c.lock && prof.adv >= c.lock.lv && !prof.un.includes(i)) { Sv.own('un', i); a.push(i); } }); return a; };
+/* 下一位會加入的夥伴 */
+X.nextMate = () => { let b = -1; CHARS.forEach((c, i) => { if (c.lock && c.lock.lv > prof.adv && !prof.un.includes(i) && (b < 0 || c.lock.lv < CHARS[b].lock.lv)) b = i; }); return b; };
+/* 這個角色我能不能用：自己有，或房主有（一個人解鎖，同攤的人都能用） */
+X.canUse = i => prof.un.includes(i) || !!(X.lobby && X.lobby.un >> i & 1);
+
+/* 螢幕保持亮著：房主的畫面一暗，大家就斷了 */
+let lock = null; X.awake = async on => { try { if (on && !lock && navigator.wakeLock && !document.hidden) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!on && lock) { const l = lock; lock = null; await l.release(); } } catch (e) { lock = null; } };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (X.inGame || X.host || X.link)) X.awake(true); });
+
 /* 比賽事件 → 音樂、解鎖、戰況 */
 const nm = i => { const q = X.game.info(i); return q.name || (X.game.S.P[i] ? CHARS[X.game.S.P[i].ch].name : ''); };
 X.feed = (s, c) => { const F = X.R.feed; F.push({ s, c }); if (F.length > 30) F.shift(); };
@@ -139,7 +151,7 @@ function hook(e, S) {
   switch (e.e) {
     case 'load': layout(); Au.music(Au.themeFor(PJ.getMap(S.map))); Au.tempo(1); X.chapter(S); break;
     case 'sudden': case 'hurry': Au.tempo(1.22); break;
-    case 'clear': if (S.cfg.mode === 'adv' && (!(X.room && X.room.npc) || S.lv <= prof.adv)) { /* 跟電腦的攤位闖太後面的關，不會一口氣跳過前面 */ Sv.top('adv', S.lv + 1); for (const i of [6, 7]) if (prof.adv >= CHARS[i].lock.ch * 5 && !prof.un.includes(i)) { Sv.own('un', i); setTimeout(() => { X.toast('解鎖新角色：' + CHARS[i].name + '（' + CHARS[i].animal + '）', 3600); Au.fx('level'); }, 1200); } } break;
+    case 'clear': if (S.cfg.mode === 'adv' && (!(X.room && X.room.npc) || S.lv <= prof.adv)) { /* 跟電腦的攤位闖太後面的關，不會一口氣跳過前面 */ Sv.top('adv', S.lv + 1); const got = X.grant(); if (got.length) setTimeout(() => X.welcome(got), 1500); } break;
     case 'pop': if (mine && navigator.vibrate) try { navigator.vibrate(60); } catch (x) {}
       X.feed(e.by >= 0 && e.by !== e.p ? `${nm(e.by)} 噗啾了 ${nm(e.p)}${e.last ? '，出局！' : ''}` : `${nm(e.p)} 噗啾了${e.last ? '，出局！' : ''}`, mine ? '#ff9d8f' : hi(e.by)); break;
     case 'save': X.feed(`${nm(e.by)} 救了 ${nm(e.p)}`, '#8ff0b0'); break;

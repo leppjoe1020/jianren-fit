@@ -56,6 +56,7 @@ A.badge = lv => { const k = Math.min(9, (lv - 1) / 3 | 0), col = TIER[k]; return
 
 /* ───────────── 夜市牌樓（入口畫面） ───────────── */
 const GW = 960, GH = 720; let gs = null, gk = '';
+const WALK = [0, 8, 9, 3, 12, 5, 10, 13].map((c, i) => i % 2 && Math.random() < .5 ? [15, 11, 14, 1][i >> 1] : c);
 function gateBack(c) {
   const g = c.createLinearGradient(0, 0, 0, 560); g.addColorStop(0, '#0f2f42'); g.addColorStop(.5, '#1f6670'); g.addColorStop(.84, '#e58f56'); g.addColorStop(1, '#f7c878'); c.fillStyle = g; c.fillRect(-900, -700, GW + 1800, GH + 1400);
   const r = A.rng(77); for (let i = 0; i < 150; i++) ell(c, -500 + r() * 1960, -420 + r() * 680, .8 + r() * 1.1, .8 + r() * 1.1, 0, 'rgba(255,244,214,.75)');
@@ -91,7 +92,7 @@ A.gate = function (c, W, H, t, dpr, v) {
   /* 逛街的角色：每隻速度不同 */
   for (let i = 0; i < 8; i++) {
     const per = 1700, d = i % 2 ? 1 : -1, u = ((i * 211 + t * (34 + i * 5.3)) % per + per) % per - 370, x = d > 0 ? u : GW - u, y = 614 + (i * 37 % 5) * 10, z = 1.3 + (y - 614) / 110;
-    c.save(); c.translate(x, y); c.scale(z, z); ell(c, 0, 1, 15, 3.4, 0, 'rgba(20,10,24,.34)'); A.char(c, i, { t: (t + i) * .62, run: 1, face: d, hat: [1, 4, 2, 9, 8, 5, 7, 10][i], eye: (t * .9 + i) % 3.7 < .12 ? 1 : 0 }); c.restore();
+    c.save(); c.translate(x, y); c.scale(z, z); ell(c, 0, 1, 15, 3.4, 0, 'rgba(20,10,24,.34)'); A.char(c, WALK[i], { t: (t + i) * .62, run: 1, face: d, hat: [1, 4, 0, 9, 0, 5, 7, 0][i], eye: (t * .9 + i) % 3.7 < .12 ? 1 : 0 }); c.restore();
   }
   /* 飄起來的泡泡 */
   for (let i = 0; i < 11; i++) { const u = ((t * (.045 + i * .004) + i * .137) % 1), x = 60 + (i * 167 % 860) + sin(t + i * 2) * 18, y = 640 - u * 700, r = 13 + (i * 7 % 13); c.globalAlpha = Math.min(1, u * 8, (1 - u) * 5) * .85; c.drawImage(A.bubble(i % 8, 2, '', i % 4 === 0 ? 1 + i % 7 : 0), x - r * 1.36, y - r * 1.36, r * 2.72, r * 2.72); c.globalAlpha = 1; }

@@ -86,13 +86,15 @@ A.char = function (c, ch, p) {
   if (p.face < 0) c.scale(-1, 1);
   const q = p.squash || 0; c.scale(1 + q * .22, 1 - q * .2);
   const ph = run ? t * 15 : 0, bob = run ? -abs(sin(ph)) * 2.2 : p.curl ? 0 : sin(t * 3) * .5;
+  if (d.back) d.back(c, t, p, bob);
   /* 尾巴 */
   c.save(); c.translate(0, bob); d.tail(c, run ? t * 2.5 : t); c.restore();
   /* 背後的鍋蓋 */
-  if (p.lid !== 0) { c.save(); c.translate(-1 - (w - 1) * 10, bob + (run ? sin(ph * 2) * .6 : 0)); path(c, 'M-7-30C-20-29-23-10-8-5C-4-12-4-23-7-30Z', '#c9d3da', INK, 2.3); path(c, 'M-9-27C-17-25-19-13-10-8C-14-14-14-21-9-27Z', '#eef4f7'); path(c, 'M-7-30C-4-23-4-12-8-5', null, '#8597a3', 1.6); ell(c, -19.6, -18, 3, 3.6, 0, def.col, INK, 1.9); c.restore(); }
+  if (d.shell) { c.save(); c.translate(0, bob + (run ? sin(ph * 2) * .6 : 0)); d.shell(c, p); c.restore(); }
+  else if (p.lid !== 0) { c.save(); c.translate(-1 - (w - 1) * 10, bob + (run ? sin(ph * 2) * .6 : 0)); path(c, 'M-7-30C-20-29-23-10-8-5C-4-12-4-23-7-30Z', '#c9d3da', INK, 2.3); path(c, 'M-9-27C-17-25-19-13-10-8C-14-14-14-21-9-27Z', '#eef4f7'); path(c, 'M-7-30C-4-23-4-12-8-5', null, '#8597a3', 1.6); ell(c, -19.6, -18, 3, 3.6, 0, def.col, INK, 1.9); c.restore(); }
   /* 遠側手腳 */
   const l1 = run ? sin(ph) * 6 : 0, l2 = -l1, y1 = run ? Math.max(0, cos(ph)) * -3.4 : 0, y2 = run ? Math.max(0, -cos(ph)) * -3.4 : 0, sp = air ? 2 : 0;
-  const leg = (x, y, col) => { if (d.bird) { line(c, [x, -7, x + 1, y - 1.5], INK, 4.2); line(c, [x, -7, x + 1, y - 1.5], '#e8513f', 2); pathd(c, `M${x - 2} ${y}L${x + 6} ${y}L${x + 1} ${y - 3.4}Z`, '#e8513f', INK, 1.6); } else { ell(c, x + 1, y - 3, 5.2, 3.7, air ? .5 : 0, col, INK, 2.1); if (d.frog) { ell(c, x + 5.4, y - 1.6, 1.5, 1.3, 0, '#f2a14a'); ell(c, x + 2.6, y - 1, 1.4, 1.1, 0, '#f2a14a'); } } };
+  const leg = (x, y, col) => { if (d.bird || d.legc) { const k = d.legc || '#e8513f'; line(c, [x, -7, x + 1, y - 1.5], INK, 4.2); line(c, [x, -7, x + 1, y - 1.5], k, 2); pathd(c, `M${x - 2} ${y}L${x + 6} ${y}L${x + 1} ${y - 3.4}Z`, k, INK, 1.6); } else { ell(c, x + 1, y - 3, 5.2, 3.7, air ? .5 : 0, col, INK, 2.1); if (d.frog) { ell(c, x + 5.4, y - 1.6, 1.5, 1.3, 0, '#f2a14a'); ell(c, x + 2.6, y - 1, 1.4, 1.1, 0, '#f2a14a'); } } };
   leg(5 * w + l2 * .8 + sp, y2 - sp, mix(d.limb, '#000000', .18));
   c.translate(0, bob);
   /* 飛膜 */
@@ -109,17 +111,19 @@ A.char = function (c, ch, p) {
   if (d.frog) { ell(c, 3.5, -27, 16.4 + puff, 12.4, 0, d.fur, INK, 2.4); d.ears(c, p); } else { d.ears(c, p); ell(c, 2.5, -28.5, 16 + puff * .6, 14.4, 0, d.fur, INK, 2.4); }
   c.save(); c.beginPath(); if (d.frog) c.ellipse(3.5, -27, 15.3, 11.3, 0, 0, TAU); else c.ellipse(2.5, -28.5, 15, 13.4, 0, 0, TAU); c.clip(); ell(c, -4, -14, 20, 7.5, 0, 'rgba(40,16,40,.15)'); ell(c, -5, -38, 7, 3.4, -.5, 'rgba(255,255,255,.2)'); c.restore();
   d.mark(c);
-  if (d.bird) { ell(c, 6, -30, 4.8, 5.4, 0, '#fff8e0'); }
+  if (d.bird) { ell(c, 6, -30, d.ringr || 4.8, (d.ringr || 4.8) + .6, 0, d.ring || '#fff8e0'); }
   d.muz(c, p);
   if (!d.noeye) { const ex = d.ex || 0, ey = d.ey || 0, s = d.es || 1; if (d.bird) { eye(c, 6.2, -30, p.eye, p.eye ? null : d.eyc, 1.08, 1); } else { eye(c, 4 + ex, -29.5 + ey, p.eye, d.eyc, s, 1); eye(c, 14.4 + ex * .6, -29.6 + ey, p.eye, d.eyc, s * .92); } }
-  if (!d.bird && ch !== 4) { blush(c, d.frog ? -5 : .4, d.frog ? -24 : -23.4); if (!d.frog) ell(c, 15.4, -23.2, 1.9, 1.5, 0, 'rgba(255,110,110,.34)'); }
+  if (!d.bird && !d.noblush && ch !== 4) { blush(c, d.frog ? -5 : .4, d.frog ? -24 : -23.4); if (!d.frog) ell(c, 15.4, -23.2, 1.9, 1.5, 0, 'rgba(255,110,110,.34)'); }
   if (p.eye === 5) { path(c, 'M-9-38C-12-34-12-31-9.6-31C-7.4-31-7.4-34-9-38Z', '#a9e4ff', INK, 1.2); }
+  if (d.over) d.over(c, t, p);
   if (p.hat) A.hat(c, p.hat, ch);
   c.restore();
   /* 吸管 */
-  const mx = d.bird ? 22 : ch === 4 ? 23 : 15, my = d.bird ? -21 : ch === 4 ? -19 : d.frog ? -22 : -20;
-  if (p.blow) { straw(c, mx - 1, my, mx + 13, my + .5, def.col); ell(c, mx - 4, my + 5, 3.8, 3.4, 0, d.bird ? '#4a86ea' : d.limb, INK, 1.9); }
-  else if (!p.curl) { const s = run ? sin(ph) * 2.4 : 0; straw(c, 7 + s, -6, 13 + s, -21, def.col); ell(c, 8.6 + s, -10.4, 3.9, 3.5, 0, d.bird ? '#4a86ea' : d.limb, INK, 1.9); }
+  const mx = d.mx || (d.bird ? 22 : ch === 4 ? 23 : 15), my = d.my || (d.bird ? -21 : ch === 4 ? -19 : d.frog ? -22 : -20), hand = d.hand || (d.bird ? '#4a86ea' : d.limb);
+  if (p.blow && mx > 24) { line(c, [9, -10, mx - 6, my + 5], INK, 7); line(c, [9, -10, mx - 6, my + 5], hand, 3.2); }
+  if (p.blow) { straw(c, mx - 1, my, mx + 13, my + .5, def.col); ell(c, mx - 4, my + 5, 3.8, 3.4, 0, hand, INK, 1.9); }
+  else if (!p.curl) { const s = run ? sin(ph) * 2.4 : 0; straw(c, 7 + s, -6, 13 + s, -21, def.col); ell(c, 8.6 + s, -10.4, 3.9, 3.5, 0, hand, INK, 1.9); }
   c.restore();
 };
 function straw(c, x0, y0, x1, y1, col) { c.lineCap = 'butt'; line(c, [x0, y0, x1, y1], INK, 7.4); line(c, [x0, y0, x1, y1], '#fffaf0', 4.2); const n = 4; for (let i = 0; i < n; i++) { const a = (i + .1) / n, b = (i + .55) / n; line(c, [x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b], col, 4.2); } c.lineCap = 'round'; }
@@ -139,7 +143,7 @@ const GL = {}; A.glowS = (c, x, y, r, col, al) => { let g = GL[col]; if (!g) { g
 
 /* ── 帽子：原點在頭頂附近 ── */
 A.hat = function (c, id, ch) {
-  c.save(); const lift = ch === 5 ? -4 : ch === 6 ? -3 : 0; c.translate(2.5, -40 + lift);
+  c.save(); const lift = ch === 5 ? -4 : ch === 6 ? -3 : C[ch] && C[ch].lift || 0; c.translate(2.5, -40 + lift);
   switch (id) {
     case 1: path(c, 'M-13 2C-12-10-2-18 6-15C14-13 18-6 21-1C17-1 15-3 13-4C12-1 11 1 11 2Z', '#d8332f', INK, 2.1); rr(c, -15, -1, 29, 6, 3, '#fffaf0', INK, 2); ell(c, 20.5, 0, 3.8, 3.8, 0, '#fffaf0', INK, 1.9); break;
     case 2: path(c, 'M-20 5C-12-1-3-13 1-14C5-13 14-1 22 5C12 9-10 9-20 5Z', '#e3c078', INK, 2.2); path(c, 'M-11 4C-4 0 0-7 1-13M13 4C6 0 2-7 1-13M1-13L1 7', null, '#b08a45', 1.4); path(c, 'M-15 3C-5 6 7 6 17 3', null, '#b08a45', 1.4); break;
@@ -237,7 +241,9 @@ A.mob = function (c, b, t) {
       const s = k === 8 ? .66 : 1; c.scale(s, s); ell(c, -4 + wk * 2, -1.4, 3.6, 2.3, 0, '#4d8a2e', INK, 1.7); ell(c, 5 - wk * 2, -1.4, 3.6, 2.3, 0, '#4d8a2e', INK, 1.7); rr(c, -6, -13, 13, 12, 5, '#a8d46a', INK, 2.1); c.save(); c.translate(0, -12); c.rotate(wk * .08); path(c, 'M-2-1C-9 2-16-2-16-8C-20-12-15-17-11-15C-12-21-5-25-1-21C2-26 9-24 10-19C15-21 19-16 16-11C19-6 13 0 7-2C5 1 0 1-2-1Z', '#5cb338', INK, 2.2); path(c, 'M0-3C-4-9-8-10-12-9M1-4C1-11-1-15-2-19M2-4C6-10 9-12 13-12', null, '#38801f', 1.7); path(c, 'M-10-11C-8-16-4-18-1-17', null, '#a5e07a', 2); c.restore(); eye(c, .6, -20, m === 0 ? 0 : m, null, .95, 1); eye(c, 8.6, -20, m === 0 ? 0 : m, null, .88); if (an) angry(c, .6, 8.6, -25, .9); path(c, 'M2-14.6C5-12.6 7-13 8.6-15', null, INK, 1.6); break; }
     case 9: {
       const r = b.st === 0 ? b.x / 13 : t * 2; c.translate(0, -13); c.save(); c.rotate(r); ell(c, 0, 0, 13, 14.4, 0, '#27474a', INK, 2.3); ell(c, 0, 1, 7.4, 7.6, 0, '#4a7a55'); ell(c, .6, 1.6, 4.2, 4.4, 0, '#c98f2e'); path(c, 'M-8-7L-6-10M-6.6-8.6L-9-10.4M7-8L9-6M8-7L10.6-8M-9 6L-7 8', null, '#8fb8b0', 1.3); c.restore(); ell(c, -4.4, -7.4, 3.4, 1.9, -.6, 'rgba(255,255,255,.55)'); c.scale(b.face, 1); eye(c, 1, -3, m, '#ffdf3c', .95, 1); eye(c, 8.4, -3, m, '#ffdf3c', .86); angry(c, 1, 8.4, -8, .9); break; }
-    case 20: case 21: case 22: case 23: A.boss(c, b, t, m); break;
+    case 10: A.egg(c, b, t, m, wk, an, angry); break;
+    case 11: A.floss(c, b, t, m, an, angry); break;
+    case 20: case 21: case 22: case 23: case 24: A.boss(c, b, t, m); break;
   }
   c.restore();
 };
@@ -256,7 +262,8 @@ A.boss = function (c, b, t, m) {
   } else if (b.k === 22) {
     c.translate(0, sin(t * 3) * 2); c.rotate(b.a === 4 ? 0 : b.a === 1 ? sin(t * 50) * .03 : sin(t * 1.7) * .05); for (let i = 0; i < 7; i++) { const x = -36 + i * 12, s = sin(t * 4 + i * .9) * 8; pathd(c, `M${x}-22C${x + s}-8 ${x - s} 4 ${x + s * .7} 16`, null, INK, 13); pathd(c, `M${x}-22C${x + s}-8 ${x - s} 4 ${x + s * .7} 16`, null, i % 2 ? '#d86a50' : '#e98a6c', 8); } path(c, 'M0-96C26-84 44-58 42-28C34-12-34-12-42-28C-44-58-26-84 0-96Z', '#ec8f70', INK, 3.6); path(c, 'M-30-62C-46-70-62-62-62-48C-50-42-40-48-36-54M30-62C46-70 62-62 62-48C50-42 40-48 36-54', '#d86a50', INK, 3); for (const [x, y, q] of [[-26, -52, 16], [-20, -34, 14], [14, -74, 16], [-6, -76, 10]]) line(c, [x, y, x + q, y + q * .5], '#8c3a26', 4); ell(c, -16, -66, 5, 9, .5, 'rgba(255,255,255,.35)');
     path(c, 'M-34-80C-30-104 30-108 38-82C24-90-18-90-34-80Z', '#23395b', INK, 3.2); path(c, 'M-34-80C-18-90 24-90 38-82L46-76C28-84-20-83-40-73Z', '#e9f1f2', INK, 2.8); ell(c, 4, -95, 6, 6, 0, '#ffcc33', INK, 2.2); eye(c, 2, -46, m, '#ffdf3c', 2.3, 1); if (m) eye(c, 28, -46, m, null, 2); else { ell(c, 28, -46, 8, 8, 0, INK); line(c, [-8, -66, 40, -40], INK, 2.6); } if (!m) line(c, [-8, -58, 8, -54], INK, 4); path(c, 'M6-30C12-34 22-34 26-30C22-24 10-24 6-30Z', '#5e1f1a', INK, 2.6);
-  } else {
+  } else if (b.k === 24) A.cup(c, b, t, m, angry);
+  else {
     A.truck(c, t, b.a === 2 || b.a === 1, m, 1.08, 1); if (b.a === 4 || b.a === 5 || b.a === 6) for (let i = 0; i < 2; i++) { const y = (t * 30 + i * 16) % 32; ell(c, -86 - y * .5, -14 - y * .6, 5 + y * .2, 4 + y * .2, 0, `rgba(90,90,100,${.5 - y / 70})`); }
   }
   if (b.fo > 0 && b.st === 0) { const n = Math.ceil(b.fo / b.fn * foamSpots.length); for (let i = 0; i < n; i++) { const [x, y] = foamSpots[i], r = 9 + (i * 5 % 7); const X = x * d.hw, Y = y * d.h; ell(c, X, Y, r, r, 0, '#fffdf6', INK, 2); ell(c, X + r * .8, Y + r * .4, r * .62, r * .62, 0, '#fffdf6', INK, 1.8); ell(c, X - r * .3, Y - r * .34, r * .3, r * .22, -.5, '#fff'); ell(c, X + r * .2, Y + r * .4, r * .5, r * .3, 0, '#efe2cc'); } }

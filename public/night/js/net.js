@@ -38,8 +38,11 @@ PJ.Room = class {
   /* ── 進出 ── */
   join(id, info) {
     if (this.conns[id]) return true;
-    const c = this.conns[id] = { id, uid: String(info.uid || '').slice(0, 24), q: {}, last: -1, hold: [], late: [], lead: 0, lt: Date.now(), kb: Date.now(), n: 0 };
+    /* 同一台裝置斷線後重連：先把舊的那條線收掉，座位才空得出來 */
+    const uid = String(info.uid || '').slice(0, 24); if (uid) for (const k in this.conns) if (this.conns[k].uid === uid && !this.conns[k].local) this.leave(k);
+    const c = this.conns[id] = { id, uid, q: {}, last: -1, hold: [], late: [], lead: 0, lt: Date.now(), kb: Date.now(), n: 0 };
     if (!this.npc && (this.owner === null || !this.conns[this.owner])) this.owner = id;
+    if (this.owner === id) this.un = int(info.un, 0, 0xffffff, 0);
     if (this.st !== 'lobby' && this.S && this.S.ph !== 4) {
       /* 比賽中加入：回到自己原本的座位，或接手一個電腦角色 */
       const s = this.seats.find(q => q.gone && q.gone === c.uid) || this.seats.find(q => q.conn === null && q.bot !== null);
@@ -61,7 +64,7 @@ PJ.Room = class {
     if (holder.bot !== null && self && self.bot === null || holder.bot !== null && !self) { const u = this.unused(self, want); holder.ch = u; return want; }
     return self ? self.ch : this.unused(null, -1);
   }
-  unused(self, ex) { for (let i = 0; i < PJ.CHARS.length; i++) { const k = (i * 3 + 3) % PJ.CHARS.length; if (k !== ex && !this.seats.some(s => s !== self && s.ch === k)) return k; } return 0; }
+  unused(self, ex) { for (let i = 0; i < PJ.CHARS.length; i++) { const k = i < 8 ? (i * 3 + 3) % 8 : i;      /* 先給基本的八隻，強的留給自己解鎖 */ if (k !== ex && !this.seats.some(s => s !== self && s.ch === k)) return k; } return 0; }
   leave(id) {
     if (!this.conns[id]) return; const uid = this.conns[id].uid; delete this.conns[id];
     if (this.st === 'play') { for (const s of this.seats) if (s.conn === id) { s.conn = null; s.bot = this.cfg.bot; s.gone = uid; this.botOf(this.seats.indexOf(s)); } }
@@ -97,7 +100,7 @@ PJ.Room = class {
     }
   }
   flood(c) { const n = Date.now(); if (n - (c.f0 || 0) > 5000) { c.f0 = n; c.fn = 0; } return ++c.fn > 10; }
-  lobby() { return { t: 'room', v: this.v, code: this.code, no: this.no, title: this.title, lock: this.lock, owner: this.owner, npc: this.npc ? this.seats.indexOf(this.npc) : -1, st: this.st, cfg: this.cfg, seats: this.seats.map(s => ({ c: s.conn, li: s.li, name: s.name, ch: s.ch, hat: s.hat, team: s.team, bot: s.bot, rd: s.rd ? 1 : 0, lv: s.lv, bg: s.bg, sk: s.sk })) }; }
+  lobby() { return { t: 'room', v: this.v, code: this.code, no: this.no, title: this.title, lock: this.lock, owner: this.owner, un: this.un | 0, npc: this.npc ? this.seats.indexOf(this.npc) : -1, st: this.st, cfg: this.cfg, seats: this.seats.map(s => ({ c: s.conn, li: s.li, name: s.name, ch: s.ch, hat: s.hat, team: s.team, bot: s.bot, rd: s.rd ? 1 : 0, lv: s.lv, bg: s.bg, sk: s.sk })) }; }
   /* 還沒按準備的人 */
   waiting() { return this.seats.filter(s => s.conn !== null && s.conn !== this.owner && !s.rd).length; }
   push() { this.v++; const l = this.lobby(); this.io.all(l); if (this.onlocal) this.onlocal(l); }

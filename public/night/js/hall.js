@@ -15,13 +15,15 @@ const TITLES = {
   surv: ['看能撐幾波', '撐到天亮', '破紀錄', '一波接一波']
 };
 const TALK = {
-  idle: ['有人要打嗎', '剛剛那顆珍珠太扯了', '背對真的可以彈回去耶', '新手請教，珍珠怎麼丟', '珍珠按 C 就好', '溫泉鄉踩蒸氣直接上二樓', '夾娃娃機那張好煩', '我被垃圾車撞三次…', '垃圾車來就換一層', '外帶記得帶牙籤', '湊滿五味會下銅板雨', '今天手氣不錯', '剛升級！', '肚子餓了', '等等要去倒垃圾', '晚安各位', '沖天炮會自己追人', '踩泡泡可以跳更高', '有人要組隊嗎', '大雞排救了我', '魔王要先吹滿泡泡', '誰把燈關了啦', '我選樹蛙，會跳兩次', '藍鵲可以用飄的', '戳戳樂又摃龜', '再一場就好'],
+  idle: ['有人要打嗎', '剛剛那顆珍珠太扯了', '背對真的可以彈回去耶', '新手請教，珍珠怎麼丟', '珍珠按 C 就好', '左邊走出去會從右邊回來耶', '珍珠會自己補，多丟幾顆', '剛剛那顆珍珠繞一圈打到我', '聽說山上有雲豹', '白海豚的泡泡會追人', '溫泉鄉踩蒸氣直接上二樓', '夾娃娃機那張好煩', '我被垃圾車撞三次…', '垃圾車來就換一層', '外帶記得帶牙籤', '湊滿五味會下銅板雨', '今天手氣不錯', '剛升級！', '肚子餓了', '等等要去倒垃圾', '晚安各位', '沖天炮會自己追人', '踩泡泡可以跳更高', '有人要組隊嗎', '大雞排救了我', '魔王要先吹滿泡泡', '誰把燈關了啦', '我選樹蛙，會跳兩次', '藍鵲可以用飄的', '戳戳樂又摃龜', '再一場就好'],
   open: ['開攤囉，自己找位子坐', '攤位開好了，缺人', '來來來，馬上開打', '有位子有位子'],
   room: ['準備好了', '開始吧', '手下留情', '這張我熟', '等我一下喔', '這場認真了', '老闆，可以開始了', '先說好，輸了不准哭'],
   win: ['好險', '再一場！', '讚啦', '運氣運氣', '這場精彩'], lose: ['可惡…', '再來', '剛剛手滑', '我沒看到珍珠', '下一場討回來'],
   hi: ['安安～', '嗨！', '你好～', '哈囉，打一場？', '晚上好'], come: ['開攤我就去', '＋1', '我來！', '等我這場打完', '算我一個'], q: ['圖鑑裡都有寫喔', '多打幾場就會了', '先去練功房玩一次教學', '背對、珍珠、狂按，學會這三個就夠了'], bye: ['掰掰', '下次再打', '晚安～']
 };
 PJ.TALK = TALK;
+/* 每條街的電腦會用哪些角色：越後面的街越強 */
+const UPTO = n => Array.from({ length: n }, (_, i) => i), CAST = [UPTO(6), UPTO(10), UPTO(16), UPTO(12)];
 
 PJ.HallSim = class {
   constructor(k) {
@@ -29,14 +31,14 @@ PJ.HallSim = class {
     this.pool = NAMES.slice().sort(() => Math.random() - .5); const n = 23 + R(5); for (let i = 0; i < n; i++) this.enter();
     const want = 5 + R(2); for (let i = 0; i < want; i++) { const r = this.open(); if (!r) break; const m = 1 + R(r.max - (i < 3 ? 1 : 0)); for (let q = 1; q < m; q++) this.sit(r); if (r.seats.length > 1 && i > 2 && Math.random() < .6) { r.st = 'play'; r.t = 20 + R(80); } }
   }
-  enter() { if (!this.pool.length) return null; const s = this.st, p = { id: 'n' + (PJ.HallSim.n = (PJ.HallSim.n || 0) + 1), name: this.pool.pop(), ch: R(8), hat: Math.random() < .6 ? 1 + R(PJ.HATS.length - 1) : 0, bg: Math.random() < .55 ? R(PJ.CARDS.length) : 0, sk: Math.random() < .4 ? R(PJ.SKINS.length) : 0, lv: s.lv[0] + R(s.lv[1] - s.lv[0] + 1), at: 0, bot: 1 }; this.people.push(p); return p; }
+  enter() { if (!this.pool.length) return null; const s = this.st, p = { id: 'n' + (PJ.HallSim.n = (PJ.HallSim.n || 0) + 1), name: this.pool.pop(), ch: CAST[this.k][R(CAST[this.k].length)], hat: Math.random() < .6 ? 1 + R(PJ.HATS.length - 1) : 0, bg: Math.random() < .55 ? R(PJ.CARDS.length) : 0, sk: Math.random() < .4 ? R(PJ.SKINS.length) : 0, lv: s.lv[0] + R(s.lv[1] - s.lv[0] + 1), at: 0, bot: 1 }; this.people.push(p); return p; }
   exit(p) { this.people = this.people.filter(q => q !== p); this.pool.unshift(p.name); }
   free() { const f = this.people.filter(p => !p.at); return f.length ? pick(f) : null; }
   room(no) { return this.rooms.find(r => r.no === no); }
   man(id) { return this.people.find(p => p.id === id); }
   open() {
     const h = this.free(); if (!h) return null; const mode = pick(this.st.modes); this.no++;
-    const r = { no: this.no, title: pick(TITLES[mode]), mode, map: Math.random() < .25 ? 'rand' : 'v' + R(PJ.VS.length), lv: R(this.k === 3 ? 18 : 10), rule: mode === 'vs' && Math.random() < .25 ? 'score' : 'stock', items: Math.random() < .2 ? 2 : 1, host: h.id, seats: [h.id], max: mode === 'adv' || mode === 'surv' ? 2 + R(3) : mode === 'team' ? (Math.random() < .5 ? 4 : 6) : 4 + R(3), st: 'wait', t: 0, age: 0, lock: 0, bot: 1 };
+    const r = { no: this.no, title: pick(TITLES[mode]), mode, map: Math.random() < .25 ? 'rand' : 'v' + R(PJ.VS.length), lv: R(this.k === 3 ? 23 : 11), rule: mode === 'vs' && Math.random() < .25 ? 'score' : 'stock', items: Math.random() < .2 ? 2 : 1, host: h.id, seats: [h.id], max: mode === 'adv' || mode === 'surv' ? 2 + R(3) : mode === 'team' ? (Math.random() < .5 ? 4 : 6) : 4 + R(3), st: 'wait', t: 0, age: 0, lock: 0, bot: 1 };
     h.at = r.no; this.rooms.unshift(r); if (Math.random() < .5) this.say(h, pick(TALK.open)); return r;
   }
   sit(r) { const p = this.free(); if (!p || r.seats.length >= r.max) return null; p.at = r.no; r.seats.push(p.id); return p; }

@@ -11,7 +11,7 @@ const R = n => Math.random() * n | 0;
 
 /* 這次要帶進場的外帶：背包裡真的有才算數 */
 X.myBag = () => { const left = prof.bag.slice(); return prof.hb.map(k => k && left[k] > 0 ? (left[k]--, k) : 0); };
-X.info = () => ({ name: prof.name || '攤主', ch: prof.ch, hat: prof.hat, bg: prof.bg, sk: prof.sk, lv: PJ.levelOf(prof.xp).lv, hb: X.myBag(), uid: prof.uid, v: PJ.VER });
+X.info = () => ({ name: prof.name || '攤主', ch: prof.ch, hat: prof.hat, bg: prof.bg, sk: prof.sk, lv: PJ.levelOf(prof.xp).lv, hb: X.myBag(), uid: prof.uid, un: prof.un.reduce((n, i) => n | 1 << i, 0), v: PJ.VER });
 
 /* ───────────── 大廳 ───────────── */
 X.srv = { rooms: [], ppl: [] };                                                   /* 私人伺服器送來的名單 */
@@ -54,8 +54,8 @@ const cr = () => X.env.croom;
 X.presence = () => { if (!cr()) return; const l = X.lobby; cr().presence({ me: { n: prof.name || '攤主', ch: prof.ch, h: prof.hat, lv: PJ.levelOf(prof.xp).lv, at: X.scr === 'gate' ? -1 : l ? 1 : 0 }, host: X.host && X.code && l ? { c: X.code, ti: l.title, m: l.cfg.mode, map: l.cfg.map, lv: l.cfg.lv, n: l.seats.filter(s => s.c !== null).length, st: l.st } : null }).catch(() => {}); };
 const str = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n), num = (v, a, b) => { v = Math.round(Number(v)); return v >= a && v <= b ? v : a; };
 const peers = () => cr().peers().filter(p => !p.sameTab && p.presence);
-X.croomRooms = () => peers().filter(p => p.presence.host && /^[A-Z]{4}$/.test(p.presence.host.c)).map(p => { const h = p.presence.host, m = p.presence.me || {}; return { src: 'cr', code: h.c, no: h.c, title: PJ.cleanTitle(h.ti) || '家人的攤位', mode: PJ.MODEN[h.m] ? h.m : 'vs', map: /^v\d$/.test(h.map) ? h.map : 'rand', lv: num(h.lv, 0, 19), n: num(h.n, 1, 6), max: 6, st: h.st === 'play' ? 'play' : 'wait', lock: 0, host: { name: PJ.cleanName(m.n), ch: num(m.ch, 0, 7), hat: num(m.h, 0, PJ.HATS.length - 1), lv: num(m.lv, 1, 99) } }; });
-X.croomPeople = () => peers().filter(p => p.presence.me && p.presence.me.at >= 0).map(p => { const m = p.presence.me; return { name: PJ.cleanName(m.n), ch: num(m.ch, 0, 7), hat: num(m.h, 0, PJ.HATS.length - 1), lv: num(m.lv, 1, 99), at: m.at ? 1 : 0, real: 1 }; });
+X.croomRooms = () => peers().filter(p => p.presence.host && /^[A-Z]{4}$/.test(p.presence.host.c)).map(p => { const h = p.presence.host, m = p.presence.me || {}; return { src: 'cr', code: h.c, no: h.c, title: PJ.cleanTitle(h.ti) || '家人的攤位', mode: PJ.MODEN[h.m] ? h.m : 'vs', map: /^v\d$/.test(h.map) ? h.map : 'rand', lv: num(h.lv, 0, PJ.ADV.length - 1), n: num(h.n, 1, 6), max: 6, st: h.st === 'play' ? 'play' : 'wait', lock: 0, host: { name: PJ.cleanName(m.n), ch: num(m.ch, 0, CHARS.length - 1), hat: num(m.h, 0, PJ.HATS.length - 1), lv: num(m.lv, 1, 99) } }; });
+X.croomPeople = () => peers().filter(p => p.presence.me && p.presence.me.at >= 0).map(p => { const m = p.presence.me; return { name: PJ.cleanName(m.n), ch: num(m.ch, 0, CHARS.length - 1), hat: num(m.h, 0, PJ.HATS.length - 1), lv: num(m.lv, 1, 99), at: m.at ? 1 : 0, real: 1 }; });
 X.useCroom = r => { X.env.croom = r; if (!r) return; r.onPeers(() => { if (X.scr === 'hall') X.vHallLists(); }); r.on('m', e => { const d = e.data; if (e.sameTab || !d || !d.h || typeof d.s !== 'string') return; X.sayHall({ n: PJ.cleanName(d.n), s: str(d.s, 60), real: 1 }); if (X.scr === 'hall') Au.fx('chat'); }); X.presence(); if (X.scr === 'hall') X.vHallLists(); if (X.scr === 'room') X.vRoom(); };
 
 /* ───────────── 建立房間（自己主持） ───────────── */
@@ -109,11 +109,17 @@ X.onMsg = m => {
 };
 X.linkMsg = m => {
   if (m.t === 'you') { X.untoast(); X.game.id = m.id; return; } if (['say', 'emo', 'end', 'no', 'note'].includes(m.t)) return X.onMsg(m);
+  if (m.t === 'room' && X.retry) { const n = X.retry; setTimeout(() => { if (X.retry === n && X.link) X.retry = 0; }, 12000); }
   X.game.msg(m); if (m.t === 'go') X.onMsg(m); else if (m.t === 'room') { X.onMsg(m); if (X.scr !== 'room' && !X.inGame && m.st !== 'play') { X.scr = 'room'; X.vRoom(); Au.music('title'); } }
 };
 X.useLink = (l, open) => {
   if (X.link && X.link !== X.net) X.link.close(); if (X.host) { X.host.close(); X.host = null; } X.link = l; X.room = null; X.chat = []; X.says = {}; X.game = new PJ.NetGame(l, l.id || null); X.lobby = null; if (l === X.net) return;
-  l.onopen = () => { X.game.id = l.id || X.game.id; open(); }; l.onmsg = m => { if (m && typeof m === 'object') X.linkMsg(m); }; l.onclose = r => { toast(r, 3200); X.link = null; X.opening = false; X.leave(true); };
+  l.onopen = () => { X.game.id = l.id || X.game.id; open(); }; l.onmsg = m => { if (m && typeof m === 'object' && X.link === l && X.game) X.linkMsg(m); }; l.onclose = r => {
+    /* 線斷了：用同一個房號自動再連兩次，座位還在就坐回去 */
+    const c = X.code, n = X.retry | 0, re = c && n < 2 && (X.lobby || n > 0) && !/收攤|請出/.test(r); X.link = null; X.opening = false; X.leave(true);
+    if (!re) { X.retry = 0; toast(r, 3200); return; }
+    X.retry = n + 1; toast('斷線了，重新連線中…', 9000); setTimeout(() => { if (X.retry === n + 1 && !X.link && !X.room) X.joinCode(c); }, 900 + n * 1600);
+  };
 };
 
 /* ───────────── 開放家人連線（房號） ───────────── */
@@ -126,7 +132,7 @@ X.openOnline = async retry => {
     h.onmsg = (id, m) => { if (m && m.t === 'hi') { if (m.v !== PJ.VER) return h.send(id, { t: 'no', why: '遊戲版本不同，請重新整理網頁' }); if (!room.join(id, m)) return h.send(id, { t: 'no', why: '客滿了（最多 6 人）' }); h.send(id, { t: 'you', id }); h.send(id, room.lobby()); if (room.st === 'play') room.sendGo(id); Au.fx('join'); toast(PJ.cleanName(m.name) + ' 來了'); } else room.msg(id, m); };
     h.onleave = id => { const s = room.seats.find(q => q.conn === id); if (s) toast(s.name + ' 離開了'); room.leave(id); };
     h.onerr = e => { if (e === 'dup' && !retry) { X.host = null; X.opening = false; X.openOnline(true); return; } if (!X.code) { toast(e === 'network' || e === 'server-error' ? '連不上牽線伺服器，請檢查網路' : '開放失敗：' + e, 3200); X.host = null; X.opening = false; if (X.scr === 'room') X.vRoom(); } };
-    h.onopen = () => { X.opening = false; X.code = c; room.code = c; room.io = { send: (i, o) => h.send(i, o), all: o => h.all(o) }; room.opt.every = h.every; room.opt.red = h.red; room.push(); X.presence(); };
+    h.onopen = () => { X.opening = false; X.code = c; room.code = c; room.io = { send: (i, o) => h.send(i, o), all: o => h.all(o) }; room.opt.every = h.every; room.opt.red = h.red; room.push(); X.presence(); X.awake(true); };
   } catch (e) { X.opening = false; X.host = null; toast(e.message || '開放失敗', 3000); if (X.scr === 'room') X.vRoom(); }
 };
 X.joinCode = async (c, key) => {
@@ -148,10 +154,10 @@ X.dropNet = () => {
   else if (X.link && X.sim) for (const p of X.sim.people) if (!X.sim.room(p.at)) p.at = 0;
   X.link = X.host = X.room = null; X.code = ''; X.chat = []; X.says = {}; X.opening = false; X.joining = 0;
 };
-X.leave = quiet => { X.settle(); X.dropNet(); X.game = X.lobby = X.tut = null; X.result = 0; X.inGame = X.paused = false; X.off(); if (!quiet) Au.fx('back'); if (X.sim) X.vHall(); else X.vGate(); X.presence(); };
+X.leave = quiet => { if (!quiet) X.retry = 0; X.awake(false); X.settle(); X.dropNet(); X.game = X.lobby = X.tut = null; X.result = 0; X.inGame = X.paused = false; X.off(); if (!quiet) Au.fx('back'); if (X.sim) X.vHall(); else X.vGate(); X.presence(); };
 X.off = () => { X.pad.hidden = X.bar.hidden = X.emos.hidden = X.hbEl.hidden = X.gsay.hidden = true; };
 X.enter = () => {
-  X.scr = 'game'; X.inGame = true; X.result = 0; X.paused = false; X.settled = 0; X.zero(); X.ui.innerHTML = ''; X.emos.hidden = X.gsay.hidden = true; X.pad.hidden = !X.touch; X.bar.hidden = false; X.R.reset(); X.layout();
+  X.awake(true);  X.scr = 'game'; X.inGame = true; X.result = 0; X.paused = false; X.settled = 0; X.zero(); X.ui.innerHTML = ''; X.emos.hidden = X.gsay.hidden = true; X.pad.hidden = !X.touch; X.bar.hidden = false; X.R.reset(); X.layout();
   const S = X.game.S; if (S) { Au.music(Au.themeFor(PJ.getMap(S.map))); Au.tempo(1); X.chapter(S); } if (!X.paused) X.keyHint(); X.$('#btChat').hidden = !!X.tut; X.$('#btEmo').hidden = !!X.tut;
 };
 X.keyHint = () => { if (X.touch || X.tut || prof.kbh > 2) return; Sv.local({ kbh: (prof.kbh | 0) + 1 }); const k = X.keyMap(), n = c => X.keyName(k[c][0]); toast(X.game.mine().length > 1 ? '1P：WASD＋F G H　2P：方向鍵＋, . /' : `←→ 移動　${n('J')} 跳　${n('B')} 吹泡　${n('P')} 珍珠　${n('I')} 道具　1–6 外帶`, 5600); };
