@@ -4,7 +4,7 @@
 (function (G) {
 'use strict';
 const PJ = G.PJ, enc = new TextEncoder(), dec = new TextDecoder(), rid = () => Math.random().toString(36).slice(2, 12);
-PJ.relays = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+PJ.relays = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const len = n => { const a = []; do { let b = n & 127; n >>= 7; if (n) b |= 128; a.push(b); } while (n); return a; };
 const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
 /* 最小的 MQTT 3.1.1：連線、訂閱、送出（QoS 0）、遺言 */
