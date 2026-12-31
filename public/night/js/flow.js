@@ -108,7 +108,7 @@ X.onMsg = m => {
   }
 };
 X.linkMsg = m => {
-  if (m.t === 'you') { X.game.id = m.id; return; } if (['say', 'emo', 'end', 'no', 'note'].includes(m.t)) return X.onMsg(m);
+  if (m.t === 'you') { X.untoast(); X.game.id = m.id; return; } if (['say', 'emo', 'end', 'no', 'note'].includes(m.t)) return X.onMsg(m);
   X.game.msg(m); if (m.t === 'go') X.onMsg(m); else if (m.t === 'room') { X.onMsg(m); if (X.scr !== 'room' && !X.inGame && m.st !== 'play') { X.scr = 'room'; X.vRoom(); Au.music('title'); } }
 };
 X.useLink = (l, open) => {
@@ -122,7 +122,7 @@ X.canOnline = () => !!(X.env.server || X.env.croom || !X.env.art);
 X.openOnline = async retry => {
   if (X.opening || X.online() || !X.room) return; X.opening = true; const room = X.room; if (X.scr === 'room') X.vRoom();
   try {
-    const c = mkCode(); let h; if (cr()) h = X.host = new PJ.CroomHost(cr(), c); else { await PJ.loadPeer(); if (X.room !== room) { X.opening = false; return; } h = X.host = new PJ.PeerHost(c); }
+    const c = mkCode(); let h; if (cr()) h = X.host = new PJ.CroomHost(cr(), c); else h = X.host = new PJ.DualHost(c);
     h.onmsg = (id, m) => { if (m && m.t === 'hi') { if (m.v !== PJ.VER) return h.send(id, { t: 'no', why: '遊戲版本不同，請重新整理網頁' }); if (!room.join(id, m)) return h.send(id, { t: 'no', why: '客滿了（最多 6 人）' }); h.send(id, { t: 'you', id }); h.send(id, room.lobby()); if (room.st === 'play') room.sendGo(id); Au.fx('join'); toast(PJ.cleanName(m.name) + ' 來了'); } else room.msg(id, m); };
     h.onleave = id => { const s = room.seats.find(q => q.conn === id); if (s) toast(s.name + ' 離開了'); room.leave(id); };
     h.onerr = e => { if (e === 'dup' && !retry) { X.host = null; X.opening = false; X.openOnline(true); return; } if (!X.code) { toast(e === 'network' || e === 'server-error' ? '連不上牽線伺服器，請檢查網路' : '開放失敗：' + e, 3200); X.host = null; X.opening = false; if (X.scr === 'room') X.vRoom(); } };
@@ -131,8 +131,8 @@ X.openOnline = async retry => {
 };
 X.joinCode = async (c, key) => {
   c = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (X.env.server) { if (!/^\d{1,4}$/.test(c)) return toast('請輸入攤位號碼'); if (!X.net) return toast('還沒連上伺服器'); X.joining = 1; toast('入座中…', 6000); X.net.send(Object.assign({ t: 'join', no: +c, key: key || '' }, X.info())); return; }
-  if (!/^[A-Z]{4}$/.test(c)) return toast('房號是 4 個英文字母'); if (X.host && X.code === c) return toast('這就是你自己的攤位，把網址傳給家人就好', 3000); X.dropNet(); X.tut = null; toast('連線中…', 9000);
-  try { let l; if (cr()) l = new PJ.CroomLink(cr(), c); else { await PJ.loadPeer(); l = new PJ.PeerLink(c); } X.useLink(l, () => l.send(Object.assign({ t: 'hi' }, X.info()))); X.code = c; setTimeout(X.untoast, 3500); } catch (e) { toast(e.message || '連線失敗', 3000); }
+  if (!/^[A-Z]{4}$/.test(c)) return toast('房號是 4 個英文字母'); if (X.host && X.code === c) return toast('這就是你自己的攤位，把網址傳給家人就好', 3000); X.dropNet(); X.tut = null; toast('連線中…', 22000);
+  try { let l; if (cr()) l = new PJ.CroomLink(cr(), c); else l = new PJ.DualLink(c); X.useLink(l, () => l.send(Object.assign({ t: 'hi' }, X.info()))); X.code = c; } catch (e) { toast(e.message || '連線失敗', 3000); }
 };
 /* 大廳點攤位 */
 X.sit = r => { if (r.src === 'npc') return X.joinNpc(r.no); if (r.st === 'play' && r.src !== 'srv') return toast('正在打，等下一場'); if (r.n >= 6) return toast('客滿了'); if (r.lock) return X.askKey(r); X.joinCode(r.src === 'srv' ? String(r.no) : r.code); };
